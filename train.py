@@ -2,6 +2,7 @@ import torch
 from torch.utils.data import TensorDataset, DataLoader
 import numpy as np
 from tqdm import tqdm
+from data import CIFAR100Augmented, simclr_augmentation, validation_normalisation
 
 def train_validation(model, X_train, X_valid, batch_size=32, epochs=20,
                      criterion=None, optimizer=None, metric=None, device=None, verbose=False):
@@ -37,15 +38,19 @@ def train_validation(model, X_train, X_valid, batch_size=32, epochs=20,
         A dictionary with lists of loss histories.
     """
 
-    device = torch.device(device) if torch.cuda.is_available() else torch.device("cpu")
-
     model.to(device)
     X_train = X_train.to(device)
     X_valid = X_valid.to(device)
 
     # Change for the Dataset with data augmentation
-    train_loader = DataLoader(TensorDataset(X_train), batch_size=batch_size, shuffle=True)
-    valid_loader = DataLoader(TensorDataset(X_valid), batch_size=batch_size, shuffle=False)
+    train_loader = DataLoader(
+        CIFAR100Augmented(X_train, transform=simclr_augmentation), 
+        batch_size=batch_size, shuffle=True
+    )
+    valid_loader = DataLoader(
+        CIFAR100Augmented(X_valid, transform=validation_normalisation), 
+        batch_size=batch_size, shuffle=False
+    )
 
     history = {'train_loss': [], 'valid_loss': [], 'train_score': [], 'valid_score': []}
 
@@ -55,13 +60,13 @@ def train_validation(model, X_train, X_valid, batch_size=32, epochs=20,
         train_loss = 0.0
         train_score = 0.0
 
-        for X_batch in tqdm(train_loader, desc=f"Epoch {epoch+1}", leave=False):
-            X_batch = X_batch.to(device)
-
+        for X1_batch, X2_batch, _ in tqdm(train_loader, desc=f"Epoch {epoch+1}", leave=False):
             optimizer.zero_grad()
-            preds = model(X_batch)
-            loss = criterion(preds)  # change prototype (?)
-            score = metric(preds)    # change prototype (?)
+            preds_X1 = model(X1_batch)
+            preds_X2 = model(X2_batch)
+
+            loss = criterion(preds_X1, preds_X2)  # change prototype (?)
+            score = metric(preds_X1, preds_X2)    # change prototype (?)
 
             loss.backward()
             optimizer.step()
@@ -74,11 +79,12 @@ def train_validation(model, X_train, X_valid, batch_size=32, epochs=20,
         valid_loss = 0.0
         valid_score = 0.0
         with torch.no_grad():
-            for X_batch in valid_loader:
-                X_batch = X_batch.to(device)
-                preds = model(X_batch)
-                loss = criterion(preds)  # change prototype (?)
-                score = metric(preds)    # change prototype (?)
+            for X1_batch, X2_batch, _ in valid_loader:
+                preds_X1 = model(X1_batch)
+                preds_X2 = model(X2_batch)
+
+                loss = criterion(preds_X1, preds_X2)  # change prototype (?)
+                score = metric(preds_X1, preds_X2)    # change prototype (?)
 
                 valid_loss += loss.item()
                 valid_score += score.item()
