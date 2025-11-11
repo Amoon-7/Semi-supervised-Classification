@@ -21,7 +21,6 @@ class CIFAR100Augmented(Dataset):
         self.transform = transform
         self.out_pair = out_pair
 
-
     def __len__(self):
         return len(self.data)
 
@@ -46,9 +45,6 @@ class CIFAR100Augmented(Dataset):
                 img = transforms.ToTensor()(img)
             label = self.labels[index]
             return img, label
-        
-        
-    
 
 simclr_augmentation = transforms.Compose([
     transforms.RandomResizedCrop(32, scale=(0.2, 1.0)),  
@@ -64,7 +60,6 @@ simclr_augmentation = transforms.Compose([
                         std=[0.2675, 0.2565, 0.2761])
 ])
 
-
 validation_normalisation = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.5071, 0.4867, 0.4408],
@@ -72,10 +67,7 @@ validation_normalisation = transforms.Compose([
 ])
 # the mean and std values are found here: https://gist.github.com/weiaicunzai/e623931921efefd4c331622c344d8151
 
-
-
 # Plotting
-
 def show_augmentation(dataset, indices=[0, 1, 2, 3]):
     
     mean = torch.tensor([0.5071, 0.4867, 0.4408]).view(3, 1, 1)
@@ -107,4 +99,3 @@ def show_augmentation(dataset, indices=[0, 1, 2, 3]):
     plt.suptitle('Original vs Augmented Pairs', fontsize=16, y=1.00)
     plt.tight_layout()
     plt.show()
-
