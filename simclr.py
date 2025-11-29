@@ -1,4 +1,4 @@
-import os
+import os, json
 import numpy as np
 import pandas as pd
 import torch
@@ -103,13 +103,29 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--batch_size", type=int, required=True)
-    parser.add_argument("--data_dir", type=str, default="./data")
-    parser.add_argument("--model_dir", type=str, default="./models")
-    parser.add_argument("--h_dim", type=int, default=512)
-    parser.add_argument("--z_dim", type=int, default=128)
-    parser.add_argument("--clf_dims", type=int, nargs='+', default=(512, 256))
+    parser.add_argument("--config", type=str, default="config/simclr.json")
+    parser.add_argument("--batch_size", type=int)
+    parser.add_argument("--data_dir", type=str)
+    parser.add_argument("--model_dir", type=str)
+    parser.add_argument("--h_dim", type=int)
+    parser.add_argument("--z_dim", type=int)
+    parser.add_argument("--clf_dims", type=int, nargs='+')
     parser.add_argument("--ignore_cache", action="store_true")
+
     args = parser.parse_args()
 
-    main(args)
+    with open(args.config, "r") as f:
+        config_defaults = json.load(f)
+
+    cli_args = vars(args)
+    final_args_dict = config_defaults.copy()
+
+    for key, value in cli_args.items():
+        if key == "config":
+            continue
+        if value is not None:
+            final_args_dict[key] = value
+
+    final_args = argparse.Namespace(**final_args_dict)
+    
+    main(final_args)
