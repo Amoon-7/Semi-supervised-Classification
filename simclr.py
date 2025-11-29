@@ -53,13 +53,13 @@ def train_model(args, model, name, train_loader, valid_loader, device, epochs, l
     model_path = os.path.join(args.model_dir, model_file)
     history_path = os.path.join(args.model_dir, history_file)
 
-    if os.path.exists(model_path):
+    if os.path.exists(model_path) and not args.ignore_cache:
         model.load_state_dict(torch.load(model_path, map_location=device))
         history = pd.read_csv(history_path).to_dict('list')
         print(f"{name} weights loaded from", model_path)
         print(f"{name} history loaded from", history_path)
     else:
-        print("No pre-trained model found, starting training from scratch.")
+        print("Starting training from scratch.")
         optimizer = torch.optim.Adam(model.parameters(), lr=lr)
         history = model.train_and_validate(train_loader, valid_loader, epochs=epochs, optimizer=optimizer, device=device, verbose=True)
         
@@ -109,6 +109,7 @@ if __name__ == "__main__":
     parser.add_argument("--h_dim", type=int, default=512)
     parser.add_argument("--z_dim", type=int, default=128)
     parser.add_argument("--clf_dims", type=int, nargs='+', default=(512, 256))
+    parser.add_argument("--ignore_cache", action="store_true")
     args = parser.parse_args()
 
     main(args)
