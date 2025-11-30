@@ -133,3 +133,101 @@ class SimCLRModel(nn.Module):
         return history
 
 
+class SimCLRClassification(nn.Module):
+    def __init__(self, SimCLR: SimCLRModel, input_shape=(1,3,32,32), hidden_dims=(512, 256), n_classes=100, freeze_simclr=True):
+        super().__init__()
+        self.encoder = SimCLR.encoder
+        
+        dummy_input = torch.randn(input_shape)
+        latent_dim = self.encoder(dummy_input).size(1)
+
+        dims = [latent_dim, *hidden_dims, n_classes]
+        linear_layers = [nn.Linear(dims[0], dims[1])]
+        for i in range(1, len(dims)-1):
+            linear_layers.append(nn.ReLU())
+            linear_layers.append(nn.Linear(dims[i], dims[i+1]))
+
+        self.classification_head = nn.Sequential(
+            *linear_layers
+        )
+
+        if freeze_simclr:
+            self.freeze_simclr()
+
+    def freeze_simclr(self):
+        for p in self.encoder.parameters():
+            p.requires_grad = False
+        self.encoder.eval()
+
+    def unfreeze_simclr(self):
+        for p in self.encoder.parameters():
+            p.requires_grad = True
+        self.encoder.train()
+
+    def forward(self, x):
+        h = self.encoder(x)
+        return self.classification_head(h)
+    
+    def train_and_validate(self, train_loader, valid_loader, epochs=20, optimizer=None, device=None, verbose=False):
+        self.to(device)
+
+        history = {'train_loss': [], 'valid_loss': [], 'train_score': [], 'valid_score': []}
+
+        for epoch in range(epochs):
+            # ---------- Training ----------
+            train_loss = 0.0
+            train_score = 0.0
+
+            for X_batch, y_batch in tqdm(train_loader, desc=f"Epoch {epoch+1}", leave=False):
+                X_batch = X_batch.to(device)
+                y_batch = y_batch.to(device)
+
+                optimizer.zero_grad()
+                preds_X = self(X_batch)
+
+                loss = F.cross_entropy(preds_X, y_batch)
+                _, top5 = preds_X.topk(5, dim=1)       
+                score = (top5 == y_batch.unsqueeze(1)).any(dim=1).float().mean()
+
+                loss.backward()
+                optimizer.step()
+
+                train_loss += loss.item() * X_batch.size(0)
+                train_score += score.item() * X_batch.size(0)
+
+            train_loss /= len(train_loader.dataset)
+            train_score /= len(train_loader.dataset)
+
+            # ---------- Validation ----------
+            valid_loss = 0.0
+            valid_score = 0.0
+            with torch.no_grad():
+                for X_batch, y_batch in valid_loader:
+                    X_batch = X_batch.to(device)
+                    y_batch = y_batch.to(device)
+
+                    optimizer.zero_grad()
+                    preds_X = self(X_batch)
+
+                    loss = F.cross_entropy(preds_X, y_batch)
+                    _, top5 = preds_X.topk(5, dim=1)       
+                    score = (top5 == y_batch.unsqueeze(1)).any(dim=1).float().mean()
+
+                    valid_loss += loss.item() * X_batch.size(0)
+                    valid_score += score.item() * X_batch.size(0)
+
+            valid_loss /= len(valid_loader.dataset)
+            valid_score /= len(valid_loader.dataset)
+
+            # ---------- Logging ----------
+            history['train_loss'].append(train_loss)
+            history['train_score'].append(train_score)
+            history['valid_loss'].append(valid_loss)
+            history['valid_score'].append(valid_score)
+
+            if verbose:
+                print(f"Epoch {epoch+1:03}/{epochs} | "
+                    f"Train Loss: {train_loss:.4f} | Train Score: {train_score:.4f} | "
+                    f"Valid Loss: {valid_loss:.4f} | Valid Score: {valid_score:.4f}")
+
+        return history

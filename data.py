@@ -67,6 +67,24 @@ validation_normalisation = transforms.Compose([
 ])
 # the mean and std values are found here: https://gist.github.com/weiaicunzai/e623931921efefd4c331622c344d8151
 
+class IndexedSubset(Dataset):
+    def __init__(self, dataset, indices):
+        self.dataset = dataset
+        self.indices = indices
+
+        # Preserve interface
+        if hasattr(dataset, "data"):
+            self.data = dataset.data[indices]
+        if hasattr(dataset, "targets"):
+            self.targets = [dataset.targets[i] for i in indices]
+
+    def __getitem__(self, idx):
+        real_idx = self.indices[idx]
+        return self.dataset[real_idx]
+
+    def __len__(self):
+        return len(self.indices)
+
 # Plotting
 def show_augmentation(dataset, indices=[0, 1, 2, 3]):
     
