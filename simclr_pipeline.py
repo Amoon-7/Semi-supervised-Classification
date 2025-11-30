@@ -2,10 +2,12 @@ import os, json
 import numpy as np
 import pandas as pd
 import torch
+import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from sklearn.model_selection import StratifiedShuffleSplit
 from torchvision import datasets, transforms
 from torch.utils.data import DataLoader
+import matplotlib.pyplot as plt
 import argparse
 
 from model import SimCLRModel, SimCLRClassification
@@ -73,6 +75,61 @@ def train_model(args, model, name, train_loader, valid_loader, device, epochs, l
 
     return history
 
+def plot_history(history, savepath):
+    fig, axs = plt.subplots(1,2 , figsize=(16, 5))
+    axs[0].plot(history['train_loss'], label='Train Loss')
+    axs[0].plot(history['valid_loss'], label='Validation Loss')
+    axs[0].legend()
+    axs[1].plot(history['train_score'], label='Train score')
+    axs[1].plot(history['valid_score'], label='Validation score')
+    axs[1].legend()
+    plt.tight_layout()
+    plt.savefig(savepath)
+    print(f"{savepath} saved")
+    # plt.show()
+
+def plot_cossim(simclr, X, X_aug, savepath):
+    with torch.no_grad():
+        z0, z1 = simclr(X), simclr(X_aug)
+        z0, z1 = F.normalize(z0), F.normalize(z1)
+        cos_sim = z0 @ z1.T
+
+        plt.figure(figsize=(12, 12))
+        im = plt.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
+
+        plt.colorbar(im, fraction=0.046, pad=0.04)
+        plt.title("Cosine Similarity Matrix of Test Set Embeddings")
+        plt.tight_layout()
+        plt.savefig(savepath)
+        print(f"{savepath} saved")
+
+def save_accuracies(classifier, name, test_clf, device, savepath):
+    classifier.eval()
+    classifier.to(device)
+
+    accuracy = 0
+    top5_accuracy = 0
+    
+    with torch.no_grad():
+        for X, y in test_clf:
+            X, y = X.to(device), y.to(device)
+            preds = classifier(X)
+            best_class = torch.argmax(preds, dim=1)
+            _, top5 = preds.topk(5, dim=1)
+            accuracy += (best_class == y).float().sum().item()
+            top5_accuracy += (top5 == y.unsqueeze(1)).any(dim=1).float().sum().item()
+    
+    accuracy = accuracy / len(test_clf.dataset)
+    top5_accuracy = top5_accuracy / len(test_clf.dataset)
+
+    pd.DataFrame.from_dict({
+        "name": [name],
+        "accuracy": [accuracy],
+        "top5_acc": [top5_accuracy]
+    }).to_csv(savepath, mode='a', header=not os.path.exists(savepath), index=False)
+
+    print(f"Accuracies saved at {savepath}: acc = {accuracy}, top5 = {top5_accuracy}")
+
 def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") 
     print(f"Using device {device}")
@@ -85,20 +142,26 @@ def main(args):
     train_clf, valid_clf, test_clf = get_clf_loaders(args, train_raw, valid_raw, test_raw)
 
     # SimCLR training
-    simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, 1, 1e-3)
+    simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, 40, 1e-3)
+    plot_history(simclr_history, os.path.join(args.plot_path, "simclr_history.svg"))
 
-    # TODO: compute similarities between the original images and their respective augmentations for the test set 
+    X, X_aug, _ = next(iter(test_simclr))
+    plot_cossim(simclr.to(device), X.to(device), X_aug.to(device), os.path.join(args.plot_path, "cos_sim.svg"))
 
     # Classifier training
     classifier = SimCLRClassification(simclr.cpu(), input_shape=(1,3,32,32), hidden_dims=args.clf_dims, n_classes=100)
     classifier.freeze_simclr()
-    clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, 1, 1e-3)
+    clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, 30, 1e-3)
+    plot_history(clf_history, os.path.join(args.plot_path, "clf_history.svg"))
+
+    save_accuracies(classifier, "clf", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
 
     # Classifier fine-tuning
     classifier.unfreeze_simclr()
-    ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, 1, 1e-5)
+    ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, 30, 3e-5)
+    plot_history(ft_history, os.path.join(args.plot_path, "ft_history.svg"))
 
-    # TODO: plot accuracies for the classification models
+    save_accuracies(classifier, "clf_ft", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
 
 
 if __name__ == "__main__":
@@ -111,6 +174,7 @@ if __name__ == "__main__":
     parser.add_argument("--z_dim", type=int)
     parser.add_argument("--clf_dims", type=int, nargs='+')
     parser.add_argument("--ignore_cache", action="store_true")
+    parser.add_argument("--plot_path", type=str)
 
     args = parser.parse_args()
 

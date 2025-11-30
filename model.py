@@ -155,9 +155,13 @@ class SimCLRClassification(nn.Module):
             self.freeze_simclr()
 
     def freeze_simclr(self):
+        for p in self.encoder.parameters():
+            p.requires_grad = False
         self.encoder.eval()
 
     def unfreeze_simclr(self):
+        for p in self.encoder.parameters():
+            p.requires_grad = True
         self.encoder.train()
 
     def forward(self, x):
