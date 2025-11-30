@@ -114,32 +114,3 @@ Le rapport devra inclure :
     * Conclusion
 
 *Rendu : fin de semaine de la soutenance.*
-
----
-
-# **Structure de code propre**
-
-```
-experiments/
-    simclr/
-        pretrain_simclr.py
-        classify_frozen.py
-        finetune.py
-    cnn_supervised/
-        train_full.py
-        extract_encoder.py
-        classify_frozen.py
-        finetune.py
-    autoencoder/
-        pretrain_ae.py
-        classify_frozen.py
-        finetune.py
-common/
-    dataset.py
-    augmentations.py
-    model_heads.py
-    utils.py
-results/
-    tables/
-    plots/
-```
