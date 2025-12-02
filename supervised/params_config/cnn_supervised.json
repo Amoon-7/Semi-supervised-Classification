@@ -1,0 +1,13 @@
+{
+  "batch_size": 256,
+  "data_dir": "data",
+  "model_dir": "experiments/models/models_cnn_supervised",
+  "plot_path": "experiments/plots/plots_cnn_supervised",
+
+  "epochs": 100,
+  "lr": 0.1,
+  "ignore_cache": false,
+
+  "es_patience": 10,
+  "es_min_delta": 0.0
+}
