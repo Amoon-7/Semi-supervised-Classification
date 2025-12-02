@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 from tqdm.notebook import tqdm
 from PIL import Image
 from torch.utils.data import Dataset, DataLoader
+import pandas as pd
 
 
 class AutoEncoder(nn.Module):
@@ -80,75 +81,6 @@ print("Train size:", len(train_raw), " Test size:", len(test_raw))
 
 
 
-"""
-# dataset and dataloader
-class CIFAR100AutoEncoderDataset(Dataset):
-    def __init__(self, data_set, transform=None):
-        self.data = data_set.data
-        self.transform = transform
-
-    def __len__(self):
-        return len(self.data)
-
-    def __getitem__(self, index):
-        img = self.data[index]
-        img = Image.fromarray(img)
-        
-        if self.transform:
-            img = self.transform(img)
-        else:
-            img = transforms.ToTensor()(img)
-        
-        return img, img  # return input and target as the same image for autoencoder
-    
-# Data augmentation and normalization for training
-autoencoder_transform = transforms.Compose([
-    transforms.ToTensor(),
-    transforms.Normalize((0.5071, 0.4865, 0.4409), (0.2673, 0.2564, 0.2762))
-])
-# Création des datasets séparés
-train_dataset_ae = CIFAR100AutoEncoderDataset(train_raw, transform=autoencoder_transform)
-valid_dataset_ae = CIFAR100AutoEncoderDataset(test_raw, transform=autoencoder_transform)
-# DataLoaders
-train_loader_ae = DataLoader(train_dataset_ae, batch_size=64, shuffle=True)
-valid_loader_ae = DataLoader(valid_dataset_ae, batch_size=64, shuffle=False)
-
-# training loop and other functions would go here
-
-def train_valid_encoder(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu'):
-    autoencoder.to(device)
-    optimizer = optim.Adam(autoencoder.parameters(), lr=lr)
-    criterion = nn.MSELoss()
-
-    for epoch in range(epochs):
-        print(f"Epoch {epoch+1}/{epochs}")
-        autoencoder.train()
-        train_loss = 0.0
-        for images, _ in tqdm(train_loader, desc=f"Epoch {epoch+1}/{epochs} - Training"):
-            images = images.to(device)
-            optimizer.zero_grad()
-            outputs = autoencoder(images)
-            loss = criterion(outputs, images)
-            loss.backward()
-            optimizer.step()
-            train_loss += loss.item() * images.size(0)
-
-        train_loss /= len(train_loader.dataset)
-
-        autoencoder.eval()
-        valid_loss = 0.0
-        with torch.no_grad():
-            for images, _ in tqdm(valid_loader, desc=f"Epoch {epoch+1}/{epochs} - Validation"):
-                images = images.to(device)
-                outputs = autoencoder(images)
-                loss = criterion(outputs, images)
-                valid_loss += loss.item() * images.size(0)
-
-        valid_loss /= len(valid_loader.dataset)
-
-        print(f"Epoch {epoch+1}/{epochs}, Train Loss: {train_loss:.4f}, Valid Loss: {valid_loss:.4f}")
-
-"""
 
 def train_autoencoder(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu'):
     autoencoder.to(device)
@@ -188,7 +120,8 @@ def train_autoencoder(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-
 
 def train_classifier(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu', freeze_encoder=True):
     autoencoder.to(device)
-    
+    history = {'train_loss': [], 'valid_loss': []}
+
     if freeze_encoder:
         for param in autoencoder.encoder.parameters():
             param.requires_grad = False
@@ -230,6 +163,7 @@ def train_classifier(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3
         train_acc_top1 = 100 * correct_top1 / total
         train_acc_top5 = 100 * correct_top5 / total
 
+        history['train_loss'].append(train_loss)
         # Validation
         autoencoder.eval()
         valid_loss = 0.0
@@ -259,8 +193,114 @@ def train_classifier(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3
         valid_acc_top1 = 100 * correct_top1 / total
         valid_acc_top5 = 100 * correct_top5 / total
 
+        history['valid_loss'].append(valid_loss)
+
         print(f"Epoch {epoch+1}/{epochs}, Train Loss: {train_loss:.4f}, Train Acc Top-1: {train_acc_top1:.2f}%, Train Acc Top-5: {train_acc_top5:.2f}%")
         print(f"                Valid Loss: {valid_loss:.4f}, Valid Acc Top-1: {valid_acc_top1:.2f}%, Valid Acc Top-5: {valid_acc_top5:.2f}%")
 
+        pd.DataFrame(history).to_csv("ae_history_clf.csv", index=False)
+    return history
 
 
+def finetune_classifier(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-4, device='cpu'):
+    autoencoder.to(device)
+    history = {'train_loss': [], 'valid_loss': []}
+
+    # Dégeler l'encodeur (on garde le decoder gelé car non utilisé)
+    for param in autoencoder.encoder.parameters():
+        param.requires_grad = True
+    for param in autoencoder.classification_head.parameters():
+        param.requires_grad = True
+    for param in autoencoder.decoder.parameters():
+        param.requires_grad = False
+    
+    # Learning rate plus faible pour le fine-tuning
+    optimizer = optim.Adam([
+        {'params': autoencoder.encoder.parameters(), 'lr': lr},
+        {'params': autoencoder.classification_head.parameters(), 'lr': lr * 10}  
+    ])
+    
+    criterion = nn.CrossEntropyLoss()
+    # scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs) for the decay
+    
+    best_valid_acc = 0.0
+
+    for epoch in range(epochs):
+        print(f"Epoch {epoch+1}/{epochs}")
+        autoencoder.train()
+        train_loss = 0.0
+        correct_top1 = 0
+        correct_top5 = 0
+        total = 0
+        
+        for images, labels in tqdm(train_loader, desc=f"Epoch {epoch+1}/{epochs} - Fine-tuning"):
+            images, labels = images.to(device), labels.to(device)
+            optimizer.zero_grad()
+            
+            logits = autoencoder.classify(images)
+            loss = criterion(logits, labels)
+            loss.backward()
+            optimizer.step()
+            
+            train_loss += loss.item() * images.size(0)
+            
+            # Top-1 accuracy
+            _, predicted = torch.max(logits, 1)
+            correct_top1 += (predicted == labels).sum().item()
+            
+            # Top-5 accuracy
+            _, top5_pred = logits.topk(5, dim=1, largest=True, sorted=True)
+            correct_top5 += top5_pred.eq(labels.view(-1, 1).expand_as(top5_pred)).sum().item()
+            
+            total += labels.size(0)
+
+        train_loss /= len(train_loader.dataset)
+        train_acc_top1 = 100 * correct_top1 / total
+        train_acc_top5 = 100 * correct_top5 / total
+
+        history['train_loss'].append(train_loss)
+        # Validation
+        autoencoder.eval()
+        valid_loss = 0.0
+        correct_top1 = 0
+        correct_top5 = 0
+        total = 0
+        
+        with torch.no_grad():
+            for images, labels in tqdm(valid_loader, desc=f"Epoch {epoch+1}/{epochs} - Validation"):
+                images, labels = images.to(device), labels.to(device)
+                
+                logits = autoencoder.classify(images)
+                loss = criterion(logits, labels)
+                
+                valid_loss += loss.item() * images.size(0)
+                
+                # Top-1 accuracy
+                _, predicted = torch.max(logits, 1)
+                correct_top1 += (predicted == labels).sum().item()
+                
+                # Top-5 accuracy
+                _, top5_pred = logits.topk(5, dim=1, largest=True, sorted=True)
+                correct_top5 += top5_pred.eq(labels.view(-1, 1).expand_as(top5_pred)).sum().item()
+                
+                total += labels.size(0)
+
+        valid_loss /= len(valid_loader.dataset)
+        valid_acc_top1 = 100 * correct_top1 / total
+        valid_acc_top5 = 100 * correct_top5 / total
+        
+        history['valid_loss'].append(valid_loss)
+
+        # Step du scheduler
+        # scheduler.step()
+        current_lr = optimizer.param_groups[0]['lr']
+
+        print(f"Epoch {epoch+1}/{epochs}, LR: {current_lr:.6f}")
+        print(f"Train Loss: {train_loss:.4f}, Train Acc Top-1: {train_acc_top1:.2f}%, Train Acc Top-5: {train_acc_top5:.2f}%")
+        print(f"Valid Loss: {valid_loss:.4f}, Valid Acc Top-1: {valid_acc_top1:.2f}%, Valid Acc Top-5: {valid_acc_top5:.2f}%")
+        
+        if valid_acc_top1 > best_valid_acc:
+            best_valid_acc = valid_acc_top1
+    
+        pd.DataFrame(history).to_csv("ae_history_clf_tf.csv", index=False)
+    return history
