@@ -2,9 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torchvision import models
-from torch.utils.data import TensorDataset, DataLoader
 from tqdm import tqdm
-from data import CIFAR100Augmented, simclr_augmentation, validation_normalisation
 
 class SimCLRModel(nn.Module):
     def __init__(self, projection_dim: int = 128, projection_hidden = 512):

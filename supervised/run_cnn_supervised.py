@@ -4,7 +4,8 @@ import json
 import argparse
 import pandas as pd
 import torch
-from data_utils import get_datasets, get_clf_loaders
+from data import DataloaderGetter
+from torchvision.datasets import CIFAR10, CIFAR100
 from supervised.cnn_model import FullSupervisedCNN
 from supervised.post_train import plot_history, append_accuracies_csv, evaluate_topk
 
@@ -13,16 +14,9 @@ def main(args):
     print(f"[SUPERVISED] Using device {device}")
 
     # Data
-    train_raw, valid_raw, test_raw = get_datasets(
-        data_dir=args.data_dir,
-        valid_size=0.2,
-        random_state=42,
-    )
-    train_loader, valid_loader, test_loader = get_clf_loaders(
-        train_raw,
-        valid_raw,
-        test_raw,
-        batch_size=args.batch_size,
+    dl_getter = DataloaderGetter(CIFAR100, args.data_dir)
+    train_loader, valid_loader, test_loader = dl_getter.get_clf_loaders(
+        batch_size=args.batch_size, label_percentage=args.label_percentage
     )
 
     # Modèle
@@ -86,6 +80,7 @@ if __name__ == "__main__":
     parser.add_argument("--ignore_cache", action="store_true")
     parser.add_argument("--es_patience", type=int)
     parser.add_argument("--es_min_delta", type=float)
+    parser.add_argument("--label_percentage", type=float, default=1.0)
 
     cli_args = parser.parse_args()
 

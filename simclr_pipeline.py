@@ -1,52 +1,13 @@
 import os, json
-import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from torch.utils.data import DataLoader
-from sklearn.model_selection import StratifiedShuffleSplit
-from torchvision import datasets, transforms
-from torch.utils.data import DataLoader
+from torchvision.datasets import CIFAR10, CIFAR100
 import matplotlib.pyplot as plt
 import argparse
 
 from model import SimCLRModel, SimCLRClassification
-
-from data import CIFAR100Augmented, IndexedSubset, simclr_augmentation, validation_normalisation
-
-def get_datasets(args, valid_size=0.2):
-    full_train_raw = datasets.CIFAR100(root=args.data_dir, train=True, download=True, transform=transforms.ToTensor())
-    labels = np.array(full_train_raw.targets)
-    splitter = StratifiedShuffleSplit(n_splits=1, test_size=valid_size, random_state=42)
-    train_idx, valid_idx = next(splitter.split(np.zeros(len(labels)), labels))
-
-    train_raw = IndexedSubset(full_train_raw, train_idx)
-    valid_raw = IndexedSubset(full_train_raw, valid_idx)
-    test_raw  = datasets.CIFAR100(root=args.data_dir, train=False, download=True, transform=transforms.ToTensor())
-
-    return train_raw, valid_raw, test_raw
-
-def get_simclr_loaders(args, train_raw, valid_raw, test_raw):
-    train_aug = CIFAR100Augmented(train_raw, transform=simclr_augmentation, out_pair=True)
-    valid_aug = CIFAR100Augmented(valid_raw, transform=simclr_augmentation, out_pair=True)
-    test_set  = CIFAR100Augmented(test_raw, transform=simclr_augmentation, out_pair=True)
-
-    train = DataLoader(train_aug, batch_size=args.batch_size, shuffle=True)
-    valid = DataLoader(valid_aug, batch_size=args.batch_size, shuffle=False)
-    test = DataLoader(test_set, batch_size=args.batch_size, shuffle=False)
-
-    return train, valid, test
-
-def get_clf_loaders(args, train_raw, valid_raw, test_raw):
-    train_aug = CIFAR100Augmented(train_raw, transform=validation_normalisation, out_pair=False)
-    valid_aug = CIFAR100Augmented(valid_raw, transform=validation_normalisation, out_pair=False)
-    test_set  = CIFAR100Augmented(test_raw, transform=validation_normalisation, out_pair=False)
-
-    train = DataLoader(train_aug, batch_size=args.batch_size, shuffle=True)
-    valid = DataLoader(valid_aug, batch_size=args.batch_size, shuffle=False)
-    test = DataLoader(test_set, batch_size=args.batch_size, shuffle=False)
-
-    return train, valid, test
+from data import DataloaderGetter
 
 def train_model(args, model, name, train_loader, valid_loader, device, epochs, lr):
     model_file = f"{name}_model_{args.h_dim}h{args.z_dim}z.pth"
@@ -137,9 +98,11 @@ def main(args):
     simclr = SimCLRModel(projection_dim=args.z_dim, projection_hidden=args.h_dim)
     print(f"Model created with h_dim = {args.h_dim} and z_dim = {args.z_dim}")
 
-    train_raw, valid_raw, test_raw = get_datasets(args, valid_size=0.2)
-    train_simclr, valid_simclr, test_simclr = get_simclr_loaders(args, train_raw, valid_raw, test_raw)
-    train_clf, valid_clf, test_clf = get_clf_loaders(args, train_raw, valid_raw, test_raw)
+    dataset = CIFAR10 if args.dataset == "CIFAR10" else CIFAR100
+    print(f"Using the {args.dataset} dataset")
+    dl_getter = DataloaderGetter(dataset, args.data_dir)
+    train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, args.label_percentage)
+    train_clf, valid_clf, test_clf = dl_getter.get_clf_loaders(args.batch_size, args.label_percentage)
 
     # SimCLR training
     simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, 40, 1e-3)
@@ -168,6 +131,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=str, default="config/simclr.json")
     parser.add_argument("--batch_size", type=int)
+    parser.add_argument("--dataset", type=str)
     parser.add_argument("--data_dir", type=str)
     parser.add_argument("--model_dir", type=str)
     parser.add_argument("--h_dim", type=int)
@@ -175,6 +139,7 @@ if __name__ == "__main__":
     parser.add_argument("--clf_dims", type=int, nargs='+')
     parser.add_argument("--ignore_cache", action="store_true")
     parser.add_argument("--plot_path", type=str)
+    parser.add_argument("--label_percentage", type=float, default=1.0)
 
     args = parser.parse_args()
 
