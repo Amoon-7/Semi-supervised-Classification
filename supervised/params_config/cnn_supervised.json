@@ -1,14 +1,21 @@
 {
   "batch_size": 256,
-  "dataset": "CIFAR100",
   "data_dir": "data",
-  "model_dir": "experiments/models/models_cnn_supervised",
-  "plot_path": "experiments/plots/plots_cnn_supervised",
+  "model_dir": "models/supervised",
+  "plot_path": "plots/supervised",
 
-  "epochs": 100,
-  "lr": 1e-3,
-  "ignore_cache": false,
+  "dataset": "CIFAR100",
+  "valid_size": 0.2,
+  "label_percentage": 1.0,
 
-  "es_patience": 10,
-  "es_min_delta": 0.0
+  "clf_dims": [512, 256],
+
+  "epochs": 80,
+  "lr": 0.001,
+
+  "es_patience": 15,
+  "es_min_delta": 0.0,
+  "ignore_cache": false
 }
+
+
