@@ -1,0 +1,17 @@
+{
+    "batch_size": 512,
+    "dataset": "CIFAR100",
+    "data_dir": "/data1/simclr-project/data",
+    "model_dir": "/data1/simclr-project/models/CIFAR100/SimCLR",
+    "h_dim": 512,
+    "z_dim": 128,
+    "clf_dims": [512, 256],
+    "epochs": [30, 20, 20],
+    "lr": [1e-3, 1e-3, 1e-5],
+    "es_patience": 10,
+    "es_min_delta": 0.0,
+    "ignore_cache": false,
+    "plot_path": "./plots",
+    "label_percentage": 1.0
+}
+  

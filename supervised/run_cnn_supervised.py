@@ -6,22 +6,25 @@ import pandas as pd
 import torch
 from data import DataloaderGetter
 from torchvision.datasets import CIFAR10, CIFAR100
-from supervised.cnn_model import FullSupervisedCNN
 from supervised.post_train import plot_history, append_accuracies_csv, evaluate_topk
+from base_models import BaseEncoder, BaseClassifier
 
 def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[SUPERVISED] Using device {device}")
 
     # Data
-    dl_getter = DataloaderGetter(CIFAR100, args.data_dir)
+    dataset = CIFAR10 if args.dataset == "CIFAR10" else CIFAR100
+    print(f"Using the {args.dataset} dataset")
+    dl_getter = DataloaderGetter(dataset, args.data_dir)
     train_loader, valid_loader, test_loader = dl_getter.get_clf_loaders(
         batch_size=args.batch_size, label_percentage=args.label_percentage
     )
 
     # Modèle
-    model = FullSupervisedCNN(n_classes=100)
-    print("[MODEL] FullSupervisedCNN created")
+    n_classes = 10 if args.dataset == "CIFAR10" else 100
+    model = BaseClassifier(BaseEncoder(), n_classes=n_classes)
+    print("[MODEL] BaseClassifier created")
 
     # Training + Validation 
     os.makedirs(args.model_dir, exist_ok=True)
@@ -33,21 +36,22 @@ def main(args):
         history = pd.read_csv(history_path).to_dict("list")
         print("[SUPERVISED] Loaded existing model + history from cache.")
     else:
-        optimizer = torch.optim.SGD(
-            model.parameters(),
-            lr=args.lr,
-            momentum=0.9,
-            weight_decay=5e-4,
-        )
+        # optimizer = torch.optim.SGD(
+        #     model.parameters(),
+        #     lr=args.lr,
+        #     momentum=0.9,
+        #     weight_decay=5e-4,
+        # )
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
         history = model.train_and_validate(
             train_loader=train_loader,
             valid_loader=valid_loader,
             epochs=args.epochs,
             optimizer=optimizer,
-            device=device,
-            verbose=True,
             patience=args.es_patience,
             min_delta=args.es_min_delta,
+            device=device,
+            verbose=True
         )
         torch.save(model.state_dict(), model_path)
         pd.DataFrame(history).to_csv(history_path, index=False)
@@ -70,8 +74,9 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--params", type=str, default="params_config/cnn_supervised.json")
+    parser.add_argument("--params", type=str, default="supervised/params_config/cnn_supervised.json")
     parser.add_argument("--batch_size", type=int)
+    parser.add_argument("--dataset", type=str)
     parser.add_argument("--data_dir", type=str)
     parser.add_argument("--model_dir", type=str)
     parser.add_argument("--plot_path", type=str)

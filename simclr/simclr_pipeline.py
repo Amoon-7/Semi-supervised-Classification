@@ -6,7 +6,8 @@ from torchvision.datasets import CIFAR10, CIFAR100
 import matplotlib.pyplot as plt
 import argparse
 
-from model import SimCLRModel, SimCLRClassification
+from simclr.simclr_model import SimCLR
+from base_models import BaseClassifier
 from data import DataloaderGetter
 
 def train_model(args, model, name, train_loader, valid_loader, device, epochs, lr):
@@ -95,7 +96,7 @@ def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") 
     print(f"Using device {device}")
 
-    simclr = SimCLRModel(projection_dim=args.z_dim, projection_hidden=args.h_dim)
+    simclr = SimCLR(projection_dim=args.z_dim, projection_hidden=args.h_dim)
     print(f"Model created with h_dim = {args.h_dim} and z_dim = {args.z_dim}")
 
     dataset = CIFAR10 if args.dataset == "CIFAR10" else CIFAR100
@@ -105,23 +106,24 @@ def main(args):
     train_clf, valid_clf, test_clf = dl_getter.get_clf_loaders(args.batch_size, args.label_percentage)
 
     # SimCLR training
-    simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, 40, 1e-3)
+    simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, args.epochs[0], args.lr[0])
     plot_history(simclr_history, os.path.join(args.plot_path, "simclr_history.svg"))
 
     X, X_aug, _ = next(iter(test_simclr))
     plot_cossim(simclr.to(device), X.to(device), X_aug.to(device), os.path.join(args.plot_path, "cos_sim.svg"))
 
     # Classifier training
-    classifier = SimCLRClassification(simclr.cpu(), input_shape=(1,3,32,32), hidden_dims=args.clf_dims, n_classes=100)
-    classifier.freeze_simclr()
-    clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, 30, 1e-3)
+    n_classes = 10 if args.dataset == "CIFAR10" else 100
+    classifier = BaseClassifier(simclr.encoder.cpu(), hidden_dims=args.clf_dims, n_classes=n_classes)
+    classifier.freeze_encoder()
+    clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, args.epochs[1], args.lr[1])
     plot_history(clf_history, os.path.join(args.plot_path, "clf_history.svg"))
 
     save_accuracies(classifier, "clf", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
 
     # Classifier fine-tuning
-    classifier.unfreeze_simclr()
-    ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, 30, 3e-5)
+    classifier.unfreeze_encoder()
+    ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, args.epochs[2], args.lr[2])
     plot_history(ft_history, os.path.join(args.plot_path, "ft_history.svg"))
 
     save_accuracies(classifier, "clf_ft", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
@@ -137,6 +139,10 @@ if __name__ == "__main__":
     parser.add_argument("--h_dim", type=int)
     parser.add_argument("--z_dim", type=int)
     parser.add_argument("--clf_dims", type=int, nargs='+')
+    parser.add_argument("--epochs", type=int, nargs=3)
+    parser.add_argument("--lr", type=float, nargs=3)
+    parser.add_argument("--es_patience", type=int)
+    parser.add_argument("--es_min_delta", type=float)
     parser.add_argument("--ignore_cache", action="store_true")
     parser.add_argument("--plot_path", type=str)
     parser.add_argument("--label_percentage", type=float, default=1.0)
