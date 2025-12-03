@@ -4,7 +4,7 @@ import torch.nn as nn
 import torch.optim as optim
 from tqdm import tqdm
 
-from base_models import BaseEncoder
+from base_models import BaseEncoder, DecoderResNet18
 
 class AutoEncoder(nn.Module):
     def __init__(self):
@@ -15,7 +15,7 @@ class AutoEncoder(nn.Module):
         latent_dim = self.encoder.get_latent_dim()
 
         # TODO: Replace with reverse ResNet18
-        self.decoder = nn.Sequential(
+        """self.decoder = nn.Sequential(
             nn.Linear(latent_dim, 128 * 8 * 8),
             nn.ReLU(),
             nn.Unflatten(1, (128, 8, 8)),
@@ -29,7 +29,9 @@ class AutoEncoder(nn.Module):
             nn.ReLU(),
 
             nn.ConvTranspose2d(32, 3, kernel_size=3, padding=1),  # (3, 32, 32)
-        )
+        )"""
+        self.decoder = DecoderResNet18(latent_dim)
+
 
     def forward(self, x):
         latent = self.encoder(x)
