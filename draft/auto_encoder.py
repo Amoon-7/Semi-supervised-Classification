@@ -1,21 +1,11 @@
-# Working on the auto encoder
-import os, random, math, time
-import numpy as np
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
 import torch.optim as optim
-from torch.utils.data import DataLoader
-from torchvision import datasets, transforms, models, utils
-import matplotlib.pyplot as plt
-from tqdm.notebook import tqdm
-from PIL import Image
-from torch.utils.data import Dataset, DataLoader
+import torch.nn as nn
+from tqdm import tqdm
 import pandas as pd
 
-
 class AutoEncoder(nn.Module):
-    def __init__(self, latent_dim=128, projection_dim: int = 128, projection_hidden = 512, num_classes=100):
+    def __init__(self, latent_dim=128, projection_hidden = 512, num_classes=100):
         super(AutoEncoder, self).__init__()
 
         # Encoder
@@ -67,56 +57,6 @@ class AutoEncoder(nn.Module):
         latent = self.encoder(x)
         logits = self.classification_head(latent)
         return logits
-
-
-    
-
-
-
-data_dir = "./data"
-train_raw = datasets.CIFAR100(root=data_dir, train=True, download=True)
-test_raw  = datasets.CIFAR100(root=data_dir, train=False, download=True)
-
-print("Train size:", len(train_raw), " Test size:", len(test_raw))
-
-
-
-
-def train_autoencoder(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu'):
-    autoencoder.to(device)
-    optimizer = optim.Adam(autoencoder.parameters(), lr=lr)
-    criterion = nn.MSELoss()
-
-    for epoch in range(epochs):
-        print(f"Epoch {epoch+1}/{epochs}")
-        autoencoder.train()
-        train_loss = 0.0
-        for img1, _ in tqdm(train_loader, desc=f"Epoch {epoch+1}/{epochs} - Training"):
-            img1 = img1.to(device)
-            optimizer.zero_grad()
-            
-            outputs = autoencoder(img1)
-            loss = criterion(outputs, img1)
-            
-            loss.backward()
-            optimizer.step()
-            train_loss += loss.item() * img1.size(0)
-
-        train_loss /= len(train_loader.dataset)
-
-        autoencoder.eval()
-        valid_loss = 0.0
-        with torch.no_grad():
-            for images, labels in tqdm(valid_loader, desc=f"Epoch {epoch+1}/{epochs} - Validation"):
-                images = images.to(device)
-                outputs = autoencoder(images)
-                loss = criterion(outputs, images)
-                valid_loss += loss.item() * images.size(0)
-
-        valid_loss /= len(valid_loader.dataset)
-
-        print(f"Epoch {epoch+1}/{epochs}, Train Loss: {train_loss:.4f}, Valid Loss: {valid_loss:.4f}")
-
 
 def train_classifier(autoencoder, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu', freeze_encoder=True):
     autoencoder.to(device)

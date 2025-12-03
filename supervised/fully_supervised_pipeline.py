@@ -68,17 +68,17 @@ def main(args):
         print("[SUPERVISED] Loaded existing model + history from cache.")
     else:
         # training
-        optimizer = torch.optim.Adam(
-            model.parameters(),
-            lr=args.lr,
-            weight_decay=5e-4,
-        )
+        # optimizer = torch.optim.Adam(
+        #     model.parameters(),
+        #     lr=args.lr,
+        #     weight_decay=5e-4,
+        # )
         print(f"[SUPERVISED] Starting training  for {args.epochs} epochs...")
         history = model.train_and_validate(
             train_loader=train_loader,
             valid_loader=valid_loader,
             epochs=args.epochs,
-            optimizer=optimizer,
+            lr=args.lr,
             patience=args.es_patience,
             min_delta=args.es_min_delta,
             device=device,

@@ -55,8 +55,9 @@ class BaseClassifier(nn.Module):
         h = self.encoder(x)
         return self.classification_head(h)
 
-    def train_and_validate(self, train_loader, valid_loader, epochs=20, optimizer=None, patience=10, min_delta=0.0, device=None, verbose=False):
+    def train_and_validate(self, train_loader, valid_loader, epochs=20, lr=1e-3, patience=10, min_delta=0.0, device=None, verbose=False):
         self.to(device)
+        optimizer = torch.optim.Adam(self.parameters(), lr=lr)
 
         history = {
             'train_loss': [], 'train_score': [], 'train_top5': [],

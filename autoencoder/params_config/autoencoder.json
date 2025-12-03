@@ -1,0 +1,16 @@
+{
+    "batch_size": 512,
+    "dataset": "CIFAR100",
+    "data_dir": "/data1/simclr-project/data",
+    "model_dir": "/data1/simclr-project/models/CIFAR100/SimCLR",
+    "ae_epochs": 30,
+    "ae_lr": 1e-3,
+    "clf_epochs": 20,
+    "clf_lr": 1e-3,
+    "ft_epochs": 20,
+    "ft_lr": 1e-5,
+    "ignore_cache": false,
+    "plot_path": "./plots",
+    "label_percentage": 1.0
+}
+    

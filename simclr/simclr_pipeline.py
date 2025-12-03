@@ -24,8 +24,7 @@ def train_model(args, model, name, train_loader, valid_loader, device, epochs, l
         print(f"{name} history loaded from", history_path)
     else:
         print("Starting training from scratch.")
-        optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-        history = model.train_and_validate(train_loader, valid_loader, epochs=epochs, optimizer=optimizer, device=device, verbose=True)
+        history = model.train_and_validate(train_loader, valid_loader, epochs=epochs, lr=lr, device=device, verbose=True)
         
         # Save the trained model
         if not os.path.exists(args.model_dir):

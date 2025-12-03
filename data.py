@@ -135,6 +135,15 @@ class DataloaderGetter():
             label_percentage
         )
 
+    def get_autoencoder_loaders(self, batch_size, label_percentage):
+        normalization = CIFAR10_NORM if self.dataset is CIFAR10 else CIFAR100_NORM
+        return self._get_loaders(
+            [normalization, normalization, normalization],
+            [False, False, False],
+            batch_size,
+            label_percentage
+        )
+
     def get_clf_loaders(self, batch_size, label_percentage=1.0):
         """
         DataLoaders :
