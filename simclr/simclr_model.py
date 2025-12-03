@@ -57,8 +57,9 @@ class SimCLR(nn.Module):
         cos_sim = F.cosine_similarity(z1, z2)
         return cos_sim.mean()
 
-    def train_and_validate(self, train_loader, valid_loader, epochs=20, optimizer=None, device=None, verbose=False):
+    def train_and_validate(self, train_loader, valid_loader, epochs=20, lr=1e-3, device=None, verbose=False):
         self.to(device)
+        optimizer = torch.optim.Adam(self.parameters(), lr=lr)
 
         history = {'train_loss': [], 'valid_loss': [], 'train_score': [], 'valid_score': []}
 

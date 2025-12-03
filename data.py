@@ -70,6 +70,24 @@ CIFAR100_NORM = transforms.Compose([
     transforms.Normalize(mean=[0.5071, 0.4867, 0.4408],
                         std=[0.2675, 0.2565, 0.2761])
 ])
+
+Clip = lambda a, b: transforms.Lambda(lambda x: torch.clamp(x, a, b))
+
+CIFAR10_INV = transforms.Compose([
+    transforms.Normalize(
+        mean=[-0.4914/0.2470, -0.4822/0.2435, -0.4465/0.2616],
+        std=[1/0.2470, 1/0.2435, 1/0.2616]
+    ),
+    Clip(0.0, 1.0)
+])
+
+CIFAR100_INV = transforms.Compose([
+    transforms.Normalize(
+        mean=[-0.5071/0.2675, -0.4867/0.2565, -0.4408/0.2761],
+        std=[1/0.2675, 1/0.2565, 1/0.2761]
+    ),
+    Clip(0.0, 1.0)
+])
 # the mean and std values are found here: https://gist.github.com/weiaicunzai/e623931921efefd4c331622c344d8151
 
 SIMCLR_AUG = transforms.Compose([

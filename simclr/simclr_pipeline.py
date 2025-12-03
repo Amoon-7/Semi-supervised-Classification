@@ -8,11 +8,11 @@ import argparse
 
 from simclr.simclr_model import SimCLR
 from base_models import BaseClassifier
-from data import DataloaderGetter
+from data import DataloaderGetter, CIFAR10_INV, CIFAR100_INV
 
 def train_model(args, model, name, train_loader, valid_loader, device, epochs, lr):
-    model_file = f"{name}_model_{args.h_dim}h{args.z_dim}z.pth"
-    history_file = f"{name}_history_{args.h_dim}h{args.z_dim}z.csv"
+    model_file = f"{name}_model.pth"
+    history_file = f"{name}_history.csv"
 
     model_path = os.path.join(args.model_dir, model_file)
     history_path = os.path.join(args.model_dir, history_file)
@@ -36,7 +36,7 @@ def train_model(args, model, name, train_loader, valid_loader, device, epochs, l
 
     return history
 
-def plot_history(history, savepath):
+def plot_history(args, history, filename):
     fig, axs = plt.subplots(1,2 , figsize=(16, 5))
     axs[0].plot(history['train_loss'], label='Train Loss')
     axs[0].plot(history['valid_loss'], label='Validation Loss')
@@ -45,26 +45,79 @@ def plot_history(history, savepath):
     axs[1].plot(history['valid_score'], label='Validation score')
     axs[1].legend()
     plt.tight_layout()
-    plt.savefig(savepath)
-    print(f"{savepath} saved")
+
+    if not os.path.exists(args.plot_dir):
+        os.makedirs(args.plot_dir)
+    filepath = os.path.join(args.plot_dir, filename)
+    plt.savefig(filepath)
+    print(f"{filepath} saved")
     # plt.show()
 
-def plot_cossim(simclr, X, X_aug, savepath):
-    with torch.no_grad():
-        z0, z1 = simclr(X), simclr(X_aug)
-        z0, z1 = F.normalize(z0), F.normalize(z1)
-        cos_sim = z0 @ z1.T
+def plot_cossim(args, simclr, X_aug1, X_aug2, filename, plot_figs=False):
+    inv_norm = CIFAR10_INV if args.dataset == "CIFAR10" else CIFAR100_INV
+    if plot_figs:
+        # 3 rows: X_aug1, X_aug2, cos_sim
+        n = min(len(X_aug1), 4)  # number of images to visualize per batch
+        X_aug1, X_aug2 = X_aug1[:n], X_aug2[:n]
+        with torch.no_grad():
+            z0, z1 = simclr(X_aug1), simclr(X_aug2)
+            z0, z1 = F.normalize(z0), F.normalize(z1)
+            cos_sim = z0 @ z1.T
 
+        fig = plt.figure(figsize=(3*n + 6, 6))
+        gs = fig.add_gridspec(
+            2, n + 1,
+            width_ratios=[1]*n + [2],   # cos-sim column is wider
+            height_ratios=[1, 1]
+        )
+        
+        # plot images
+        for row, batch in enumerate([X_aug1, X_aug2]):
+            for i in range(n):
+                ax = fig.add_subplot(gs[row, i])
+                img = inv_norm(batch[i]).detach().cpu()
+
+                # handle gray vs RGB
+                if img.ndim == 3 and img.shape[0] == 1:
+                    ax.imshow(img[0], cmap="gray")
+                else:
+                    ax.imshow(img.permute(1, 2, 0))
+                ax.axis("off")
+
+        # plot cosine similarity matrix
+        ax = fig.add_subplot(gs[:, n])
+        im = ax.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        ax.set_title("Cosine Similarity Matrix")
+
+        fig.tight_layout()
+
+        if not os.path.exists(args.plot_dir):
+            os.makedirs(args.plot_dir)
+        filepath = os.path.join(args.plot_dir, filename)
+        fig.savefig(filepath)
+
+    else:
+        with torch.no_grad():
+            z0, z1 = simclr(X_aug1), simclr(X_aug2)
+            z0, z1 = F.normalize(z0), F.normalize(z1)
+            cos_sim = z0 @ z1.T
+
+        # only cosine similarity matrix
         plt.figure(figsize=(12, 12))
         im = plt.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
-
         plt.colorbar(im, fraction=0.046, pad=0.04)
         plt.title("Cosine Similarity Matrix of Test Set Embeddings")
         plt.tight_layout()
-        plt.savefig(savepath)
-        print(f"{savepath} saved")
 
-def save_accuracies(classifier, name, test_clf, device, savepath):
+        if not os.path.exists(args.plot_dir):
+            os.makedirs(args.plot_dir)
+        filepath = os.path.join(args.plot_dir, filename)
+        plt.savefig(filepath)
+
+    print(f"{filepath} saved")
+
+def save_accuracies(args, classifier, name, test_clf, device, filename):
     classifier.eval()
     classifier.to(device)
 
@@ -83,13 +136,17 @@ def save_accuracies(classifier, name, test_clf, device, savepath):
     accuracy = accuracy / len(test_clf.dataset)
     top5_accuracy = top5_accuracy / len(test_clf.dataset)
 
+    if not os.path.exists(args.plot_dir):
+        os.makedirs(args.plot_dir)
+    filepath = os.path.join(args.plot_dir, filename)
+
     pd.DataFrame.from_dict({
         "name": [name],
         "accuracy": [accuracy],
         "top5_acc": [top5_accuracy]
-    }).to_csv(savepath, mode='a', header=not os.path.exists(savepath), index=False)
+    }).to_csv(filepath, mode='a', header=not os.path.exists(filepath), index=False)
 
-    print(f"Accuracies saved at {savepath}: acc = {accuracy}, top5 = {top5_accuracy}")
+    print(f"Accuracies saved at {filepath}: acc = {accuracy}, top5 = {top5_accuracy}")
 
 def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") 
@@ -106,26 +163,29 @@ def main(args):
 
     # SimCLR training
     simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, args.epochs[0], args.lr[0])
-    plot_history(simclr_history, os.path.join(args.plot_path, "simclr_history.svg"))
+    plot_history(args, simclr_history, "simclr_history.svg")
 
-    X, X_aug, _ = next(iter(test_simclr))
-    plot_cossim(simclr.to(device), X.to(device), X_aug.to(device), os.path.join(args.plot_path, "cos_sim.svg"))
+    X_aug1, X_aug2, _ = next(iter(test_simclr))
+    simclr.to(device)
+    X_aug1, X_aug2 = X_aug1.to(device), X_aug2.to(device)
+    plot_cossim(args, simclr, X_aug1, X_aug2, "cos_sim_fullbatch.svg")
+    plot_cossim(args, simclr, X_aug1, X_aug2, "cos_sim_images.svg", plot_figs=True)
 
     # Classifier training
     n_classes = 10 if args.dataset == "CIFAR10" else 100
     classifier = BaseClassifier(simclr.encoder.cpu(), hidden_dims=args.clf_dims, n_classes=n_classes)
     classifier.freeze_encoder()
     clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, args.epochs[1], args.lr[1])
-    plot_history(clf_history, os.path.join(args.plot_path, "clf_history.svg"))
+    plot_history(args, clf_history, "clf_history.svg")
 
-    save_accuracies(classifier, "clf", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
+    save_accuracies(args, classifier, "clf", test_clf, device, "accuracies.csv")
 
     # Classifier fine-tuning
     classifier.unfreeze_encoder()
     ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, args.epochs[2], args.lr[2])
-    plot_history(ft_history, os.path.join(args.plot_path, "ft_history.svg"))
+    plot_history(args, ft_history, "ft_history.svg")
 
-    save_accuracies(classifier, "clf_ft", test_clf, device, os.path.join(args.plot_path, "accuracies.csv"))
+    save_accuracies(args, classifier, "clf_ft", test_clf, device, "accuracies.csv")
 
 
 if __name__ == "__main__":
@@ -143,7 +203,7 @@ if __name__ == "__main__":
     parser.add_argument("--es_patience", type=int)
     parser.add_argument("--es_min_delta", type=float)
     parser.add_argument("--ignore_cache", action="store_true")
-    parser.add_argument("--plot_path", type=str)
+    parser.add_argument("--plot_dir", type=str)
     parser.add_argument("--label_percentage", type=float, default=1.0)
 
     args = parser.parse_args()
