@@ -6,7 +6,7 @@
     "h_dim": 512,
     "z_dim": 128,
     "clf_dims": [512, 256],
-    "epochs": [30, 20, 20],
+    "epochs": [50, 50, 50],
     "lr": [1e-3, 1e-3, 1e-5],
     "es_patience": 10,
     "es_min_delta": 0.0,

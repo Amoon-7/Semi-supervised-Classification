@@ -161,8 +161,20 @@ def main(args):
     train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, args.label_percentage)
     train_clf, valid_clf, test_clf = dl_getter.get_clf_loaders(args.batch_size, args.label_percentage)
 
-    # SimCLR training
-    simclr_history = train_model(args, simclr, "simclr", train_simclr, valid_simclr, device, args.epochs[0], args.lr[0])
+    # SimCLR training (independent of label percentage)
+    simclr_model_dir = os.path.join("./experiments/models/simclr", args.dataset)
+    os.makedirs(simclr_model_dir, exist_ok=True)
+
+    simclr_history = train_model(
+        args=argparse.Namespace(**{**vars(args), "model_dir": simclr_model_dir}),
+        model=simclr,
+        name="simclr",
+        train_loader=train_simclr,
+        valid_loader=valid_simclr,
+        device=device,
+        epochs=args.epochs[0],
+        lr=args.lr[0]
+    )
     plot_history(args, simclr_history, "simclr_history.svg")
 
     X_aug1, X_aug2, _ = next(iter(test_simclr))
