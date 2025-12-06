@@ -69,7 +69,7 @@ class BaseClassifier(nn.Module):
         patience_counter = 0
 
         for epoch in range(epochs):
-            # ---------- Training ----------
+            self.train()
             train_loss = 0.0
             train_score = 0.0
             train_top5 = 0.0
@@ -97,7 +97,7 @@ class BaseClassifier(nn.Module):
             train_score /= len(train_loader.dataset)
             train_top5 /= len(train_loader.dataset)
 
-            # ---------- Validation ----------
+            self.eval()
             valid_loss = 0.0
             valid_score = 0.0
             valid_top5 = 0.0
