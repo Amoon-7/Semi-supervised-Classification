@@ -8,7 +8,15 @@ import argparse
 
 from simclr.simclr_model import SimCLR
 from base_models import BaseClassifier
-from data import DataloaderGetter, CIFAR10_INV, CIFAR100_INV
+from data import (
+    DataloaderGetter, 
+    CIFAR10_INV, 
+    CIFAR100_INV, 
+    SIMCLR_AUG, 
+    SIMCLR_AUG_CROP_COLOR,
+    SIMCLR_AUG_CROP,
+    SIMCLR_AUG_COLOR
+)
 
 def train_model(args, model, name, train_loader, valid_loader, device, epochs, lr):
     model_file = f"{name}_model.pth"
@@ -156,17 +164,24 @@ def main(args):
     print(f"Model created with h_dim = {args.h_dim} and z_dim = {args.z_dim}")
 
     dataset = CIFAR10 if args.dataset == "CIFAR10" else CIFAR100
-    print(f"Using the {args.dataset} dataset")
+    augmentation_lookup = {
+        "full": SIMCLR_AUG,
+        "crop_color": SIMCLR_AUG_CROP_COLOR,
+        "crop": SIMCLR_AUG_CROP,
+        "color": SIMCLR_AUG_COLOR
+    }
+    augmentation = augmentation_lookup[args.augmentation]
+    print(f"Using the {args.dataset} dataset with the {args.augmentation} augmentation")
     dl_getter = DataloaderGetter(dataset, args.data_dir)
-    train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, args.label_percentage)
+    train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, augmentation, args.label_percentage)
     train_clf, valid_clf, test_clf = dl_getter.get_clf_loaders(args.batch_size, args.label_percentage)
 
     # SimCLR training (independent of label percentage)
-    simclr_model_dir = os.path.join("./experiments/models/simclr", args.dataset)
-    os.makedirs(simclr_model_dir, exist_ok=True)
+    # simclr_model_dir = os.path.join("./experiments/models/simclr", args.dataset)
+    # os.makedirs(simclr_model_dir, exist_ok=True)
 
     simclr_history = train_model(
-        args=argparse.Namespace(**{**vars(args), "model_dir": simclr_model_dir}),
+        args=args,
         model=simclr,
         name="simclr",
         train_loader=train_simclr,
@@ -210,6 +225,7 @@ if __name__ == "__main__":
     parser.add_argument("--h_dim", type=int)
     parser.add_argument("--z_dim", type=int)
     parser.add_argument("--clf_dims", type=int, nargs='+')
+    parser.add_argument("--augmentation", type=str, default="full")
     parser.add_argument("--epochs", type=int, nargs=3)
     parser.add_argument("--lr", type=float, nargs=3)
     parser.add_argument("--es_patience", type=int)
@@ -233,5 +249,6 @@ if __name__ == "__main__":
             final_args_dict[key] = value
 
     final_args = argparse.Namespace(**final_args_dict)
-    
+    assert final_args.augmentation in ["full", "crop_color", "crop", "color"], f"Invalid augmentation: {final_args.augmentation}"
+
     main(final_args)

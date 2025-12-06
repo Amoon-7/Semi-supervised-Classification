@@ -8,6 +8,7 @@
     "clf_dims": [512, 256],
     "epochs": [50, 50, 50],
     "lr": [1e-3, 1e-3, 1e-5],
+    "augmentation": "full",
     "es_patience": 10,
     "es_min_delta": 0.0,
     "ignore_cache": false,

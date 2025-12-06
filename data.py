@@ -101,6 +101,29 @@ SIMCLR_AUG = transforms.Compose([
     transforms.RandomApply([transforms.GaussianBlur(kernel_size=3)], p=0.5),
 ])
 
+SIMCLR_AUG_CROP_COLOR = transforms.Compose([
+    transforms.RandomResizedCrop(32, scale=(0.2, 1.0)),  
+    transforms.RandomHorizontalFlip(p=0.5),
+    transforms.RandomApply([
+        transforms.ColorJitter(brightness=0.4, contrast=0.4, 
+                              saturation=0.4, hue=0.1)
+    ], p=0.8),
+    transforms.RandomGrayscale(p=0.2)
+])
+
+SIMCLR_AUG_CROP = transforms.Compose([
+    transforms.RandomResizedCrop(32, scale=(0.2, 1.0)),  
+    transforms.RandomHorizontalFlip(p=0.5)
+])
+
+SIMCLR_AUG_COLOR = transforms.Compose([
+    transforms.RandomApply([
+        transforms.ColorJitter(brightness=0.4, contrast=0.4, 
+                              saturation=0.4, hue=0.1)
+    ], p=0.8),
+    transforms.RandomGrayscale(p=0.2)
+])
+
 class IndexedSubset(Dataset):
     def __init__(self, dataset, indices):
         self.dataset = dataset
@@ -143,9 +166,9 @@ class DataloaderGetter():
 
         return train, valid, test
 
-    def get_simclr_loaders(self, batch_size, label_percentage=1.0):
+    def get_simclr_loaders(self, batch_size, augmentation=SIMCLR_AUG, label_percentage=1.0):
         normalization = CIFAR10_NORM if self.dataset is CIFAR10 else CIFAR100_NORM
-        transform = transforms.Compose([SIMCLR_AUG, normalization])
+        transform = transforms.Compose([augmentation, normalization])
         return self._get_loaders(
             [transform,transform,transform], 
             [True,True,True], 
@@ -182,21 +205,19 @@ class DataloaderGetter():
         )
 
 # Plotting
-def show_augmentation(dataset, indices=[0, 1, 2, 3]):
+def show_augmentation(dataset_type: Type[Union[CIFAR10, CIFAR100]], dataset, indices=[0,1,2,3]):
     
-    mean = torch.tensor([0.5071, 0.4867, 0.4408]).view(3, 1, 1)
-    std = torch.tensor([0.2675, 0.2565, 0.2761]).view(3, 1, 1)
-    
+    inverse_transform = CIFAR10_INV if dataset_type is CIFAR10 else CIFAR100_INV
+
     fig, axs = plt.subplots(len(indices), 3, figsize=(9, 3*len(indices)))
-    
+
     for row in indices:
         original_img = dataset.data[row]  
         
         img1, img2, label = dataset[row]
         
-        # claude told me it's better to do this haha
-        img1 = torch.clamp(img1 * std + mean, 0, 1)
-        img2 = torch.clamp(img2 * std + mean, 0, 1)
+        img1 = inverse_transform(img1)
+        img2 = inverse_transform(img2)
         
         axs[row, 0].imshow(original_img)
         axs[row, 0].set_title(f'Original - Label: {label}')

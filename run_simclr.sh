@@ -1,10 +1,9 @@
-for lp in 100 75 50 25; do
+for augmentation in crop_color crop color; do
   for dataset in CIFAR100 CIFAR10; do
-    echo "[run_simclr.sh] dataset=$dataset, lp=$lp"
+    echo "[run_simclr.sh] dataset=$dataset, augmentation=$augmentation"
     python3 -m simclr.simclr_pipeline \
       --dataset "$dataset" \
-      --label_percentage "$(echo "$lp / 100" | bc -l)" \
-      --model_dir "./experiments/models/simclr/$dataset/lp$lp" \
-      --plot_dir "./experiments/plots/simclr/$dataset/lp$lp"
+      --model_dir "./experiments/models/simclr/$dataset/aug_$augmentation" \
+      --plot_dir "./experiments/plots/simclr/$dataset/aug_$augmentation"
   done
 done
