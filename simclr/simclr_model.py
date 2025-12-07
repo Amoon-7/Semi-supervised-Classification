@@ -57,14 +57,18 @@ class SimCLR(nn.Module):
         cos_sim = F.cosine_similarity(z1, z2)
         return cos_sim.mean()
 
-    def train_and_validate(self, train_loader, valid_loader, epochs=20, lr=1e-3, device=None, verbose=False):
+    def train_and_validate(self,train_loader,valid_loader,epochs= 20,lr = 1e-3,
+        patience: int = 10,min_delta= 0.0,device=None,verbose: bool = False  ):
         self.to(device)
         optimizer = torch.optim.Adam(self.parameters(), lr=lr)
 
         history = {'train_loss': [], 'valid_loss': [], 'train_score': [], 'valid_score': []}
+        best_valid_loss = float("inf")
+        best_state_dict = None
+        patience_counter = 0
 
         for epoch in range(epochs):
-            # ---------- Training ----------
+            # Training 
             self.train()
             train_loss = 0.0
             train_score = 0.0
@@ -89,7 +93,7 @@ class SimCLR(nn.Module):
             train_loss /= len(train_loader.dataset)
             train_score /= len(train_loader.dataset)
 
-            # ---------- Validation ----------
+            # Validation
             self.eval()
             valid_loss = 0.0
             valid_score = 0.0
@@ -110,7 +114,7 @@ class SimCLR(nn.Module):
             valid_loss /= len(valid_loader.dataset)
             valid_score /= len(valid_loader.dataset)
 
-            # ---------- Logging ----------
+            # Logging
             history['train_loss'].append(train_loss)
             history['train_score'].append(train_score)
             history['valid_loss'].append(valid_loss)
@@ -118,7 +122,28 @@ class SimCLR(nn.Module):
 
             if verbose:
                 print(f"Epoch {epoch+1:03}/{epochs} | "
-                    f"Train Loss: {train_loss:.4f} | Train Score: {train_score:.4f} | "
-                    f"Valid Loss: {valid_loss:.4f} | Valid Score: {valid_score:.4f}")
+                    f"Train Loss: {train_loss:.4f} | Train Score (cos_sim): {train_score:.4f} | "
+                    f"Valid Loss: {valid_loss:.4f} | Valid Score (cos_sim): {valid_score:.4f} |"
+                    f"Patience: {patience_counter}/{patience}")
+            # Early stopping
+            if valid_loss + min_delta < best_valid_loss:
+                best_valid_loss = valid_loss
+                best_state_dict = {k: v.clone() for k, v in self.state_dict().items()}
+                patience_counter = 0
+                if verbose:
+                    print(f"New best valid_loss = {best_valid_loss:.4f}, saving best weights")
+            else:
+                patience_counter += 1
+                if verbose:
+                    print(f"No improvement ({patience_counter}/{patience})")
+                if patience_counter >= patience:
+                    if verbose:
+                        print("Early stopping triggered")
+                    break
+        # Load best model
+        if best_state_dict is not None:
+            self.load_state_dict(best_state_dict)
+            if verbose:
+                print("Loaded best model (smallest valid_loss).")
 
         return history

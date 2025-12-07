@@ -173,7 +173,7 @@ def main(args):
     augmentation = augmentation_lookup[args.augmentation]
     print(f"Using the {args.dataset} dataset with the {args.augmentation} augmentation")
     dl_getter = DataloaderGetter(dataset, args.data_dir)
-    train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, augmentation, args.label_percentage)
+    train_simclr, valid_simclr, test_simclr = dl_getter.get_simclr_loaders(args.batch_size, augmentation)
     train_clf, valid_clf, test_clf = dl_getter.get_clf_loaders(args.batch_size, args.label_percentage)
 
     # SimCLR training (independent of label percentage)
@@ -198,22 +198,36 @@ def main(args):
     plot_cossim(args, simclr, X_aug1, X_aug2, "cos_sim_fullbatch.svg")
     plot_cossim(args, simclr, X_aug1, X_aug2, "cos_sim_images.svg", plot_figs=True)
 
-    # Classifier training
-    n_classes = 10 if args.dataset == "CIFAR10" else 100
-    classifier = BaseClassifier(simclr.encoder.cpu(), hidden_dims=args.clf_dims, n_classes=n_classes)
-    classifier.freeze_encoder()
-    clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, args.epochs[1], args.lr[1])
-    plot_history(args, clf_history, "clf_history.svg")
+    if args.training_mode == "classification":
+        print("Initiating classification training mode")
 
-    save_accuracies(args, classifier, "clf", test_clf, device, "accuracies.csv")
+        # Classifier training
+        n_classes = 10 if args.dataset == "CIFAR10" else 100
+        classifier = BaseClassifier(simclr.encoder.cpu(), hidden_dims=args.clf_dims, n_classes=n_classes)
+        classifier.freeze_encoder()
+        clf_history = train_model(args, classifier, "classifier", train_clf, valid_clf, device, args.epochs[1], args.lr[1])
+        plot_history(args, clf_history, "clf_history.svg")
 
-    # Classifier fine-tuning
-    classifier.unfreeze_encoder()
-    ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, args.epochs[2], args.lr[2])
-    plot_history(args, ft_history, "ft_history.svg")
+        save_accuracies(args, classifier, "clf", test_clf, device, "accuracies.csv")
 
-    save_accuracies(args, classifier, "clf_ft", test_clf, device, "accuracies.csv")
+        # Classifier fine-tuning
+        classifier.unfreeze_encoder()
+        ft_history = train_model(args, classifier, "classifier_ft", train_clf, valid_clf, device, args.epochs[2], args.lr[2])
+        plot_history(args, ft_history, "ft_history.svg")
 
+        save_accuracies(args, classifier, "clf_ft", test_clf, device, "accuracies.csv")
+
+    elif args.training_mode == "aug_eval":
+        print("Initialing augmentation evaluation training mode (with linear evalution)")
+
+        # Linear evaluation of the current augmentation
+        n_classes = 10 if args.dataset == "CIFAR10" else 100
+        lineval = BaseClassifier(simclr.encoder.cpu(), hidden_dims=[], n_classes=n_classes)
+        lineval.freeze_encoder()
+        lineval_history = train_model(args, lineval, "lineval", train_clf, valid_clf, device, args.epochs[1], args.lr[1])
+        plot_history(args, lineval_history, "lineval_history.svg")
+
+        save_accuracies(args, lineval, "lineval", test_clf, device, "accuracies.csv")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -224,6 +238,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_dir", type=str)
     parser.add_argument("--h_dim", type=int)
     parser.add_argument("--z_dim", type=int)
+    parser.add_argument("--training_mode", type=str)
     parser.add_argument("--clf_dims", type=int, nargs='+')
     parser.add_argument("--augmentation", type=str, default="full")
     parser.add_argument("--epochs", type=int, nargs=3)
@@ -249,6 +264,7 @@ if __name__ == "__main__":
             final_args_dict[key] = value
 
     final_args = argparse.Namespace(**final_args_dict)
+    assert final_args.training_mode in ["classification", "aug_eval"], f"Invalid training mode: {final_args.training_mode}"
     assert final_args.augmentation in ["full", "crop_color", "crop", "color"], f"Invalid augmentation: {final_args.augmentation}"
 
     main(final_args)

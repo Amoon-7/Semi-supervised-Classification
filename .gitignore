@@ -4,5 +4,4 @@ models/
 config/
 models/
 plots/
-experiments/
 *.log

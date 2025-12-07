@@ -166,24 +166,20 @@ class DataloaderGetter():
 
         return train, valid, test
 
-    def get_simclr_loaders(self, batch_size, augmentation=SIMCLR_AUG, label_percentage=1.0):
+    def get_simclr_loaders(self, batch_size, augmentation=SIMCLR_AUG):
         normalization = CIFAR10_NORM if self.dataset is CIFAR10 else CIFAR100_NORM
         transform = transforms.Compose([augmentation, normalization])
         return self._get_loaders(
             [transform,transform,transform], 
             [True,True,True], 
-            batch_size, 
-            label_percentage
-        )
+            batch_size        )
 
-    def get_autoencoder_loaders(self, batch_size, label_percentage):
+    def get_autoencoder_loaders(self, batch_size):
         normalization = CIFAR10_NORM if self.dataset is CIFAR10 else CIFAR100_NORM
         return self._get_loaders(
             [normalization, normalization, normalization],
             [False, False, False],
-            batch_size,
-            label_percentage
-        )
+            batch_size        )
 
     def get_clf_loaders(self, batch_size, label_percentage=1.0):
         """
