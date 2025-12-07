@@ -38,7 +38,7 @@ class AutoEncoder(nn.Module):
         reconstructed = self.decoder(latent)
         return reconstructed
 
-    def train_and_validate(self, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu'):
+    def train_and_validate(self, train_loader, valid_loader, epochs=20, lr=1e-3, device='cpu',patience=5,min_delta=0.0,verbose=False):
         self.to(device)
         optimizer = optim.Adam(self.parameters(), lr=lr)
         criterion = nn.MSELoss()

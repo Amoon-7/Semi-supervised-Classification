@@ -1,0 +1,20 @@
+{
+  "batch_size": 256,
+  "data_dir": "data",
+  "model_dir": "models/autoencoder",
+  "plot_path": "plots/autoencoder",
+  "dataset": "CIFAR100",
+  "valid_size": 0.2,
+  "label_percentage": 1.0,
+  "clf_dims": [512, 256],
+  "ae_epochs": 50,
+  "ae_lr": 0.001,
+  "clf_epochs": 80,
+  "clf_lr": 0.001,
+  "ft_epochs": 50,
+  "ft_lr": 0.0001,
+  "es_patience": 15,
+  "es_min_delta": 0.0,
+  "ignore_cache": false,
+  "clf_mode": "finetune"
+}
