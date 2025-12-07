@@ -1,0 +1,19 @@
+{
+    "batch_size": 512,
+    "dataset": "CIFAR100",
+    "data_dir": "./data",
+    "model_dir": "./experiments/models/simclr/CIFAR100/lp100",
+    "h_dim": 512,
+    "z_dim": 128,
+    "training_mode": "aug_eval",
+    "clf_dims": [512, 256],
+    "epochs": [50,50,50],
+    "lr": [1e-3, 1e-3, 1e-5],
+    "augmentation": "full",
+    "es_patience": 10,
+    "es_min_delta": 0.0,
+    "ignore_cache": false,
+    "plot_dir": "./experiments/plots/simclr/CIFAR100/lp100",
+    "label_percentage": 1.0
+}
+  
