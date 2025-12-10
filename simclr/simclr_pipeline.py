@@ -44,14 +44,27 @@ def train_model(args, model, name, train_loader, valid_loader, device, epochs, l
 
     return history
 
+# Updated plotting functions with doubled font sizes
+
+import matplotlib.pyplot as plt
+
 def plot_history(args, history, filename):
-    fig, axs = plt.subplots(1,2 , figsize=(16, 5))
+    fig, axs = plt.subplots(1, 2, figsize=(16, 5))
+    font_large = 24  # doubled
+    font_medium = 20
+
     axs[0].plot(history['train_loss'], label='Train Loss')
     axs[0].plot(history['valid_loss'], label='Validation Loss')
-    axs[0].legend()
+    axs[0].legend(fontsize=font_medium)
+    axs[0].set_title('Loss', fontsize=font_large)
+    axs[0].tick_params(axis='both', labelsize=font_medium)
+
     axs[1].plot(history['train_score'], label='Train score')
     axs[1].plot(history['valid_score'], label='Validation score')
-    axs[1].legend()
+    axs[1].legend(fontsize=font_medium)
+    axs[1].set_title('Score', fontsize=font_large)
+    axs[1].tick_params(axis='both', labelsize=font_medium)
+
     plt.tight_layout()
 
     if not os.path.exists(args.plot_dir):
@@ -59,44 +72,39 @@ def plot_history(args, history, filename):
     filepath = os.path.join(args.plot_dir, filename)
     plt.savefig(filepath)
     print(f"{filepath} saved")
-    # plt.show()
+
 
 def plot_cossim(args, simclr, X_aug1, X_aug2, filename, plot_figs=False):
     inv_norm = CIFAR10_INV if args.dataset == "CIFAR10" else CIFAR100_INV
+    font_large = 24
+    font_medium = 20
+
     if plot_figs:
-        # 3 rows: X_aug1, X_aug2, cos_sim
-        n = min(len(X_aug1), 4)  # number of images to visualize per batch
+        n = min(len(X_aug1), 4)
         X_aug1, X_aug2 = X_aug1[:n], X_aug2[:n]
         with torch.no_grad():
             z0, z1 = simclr(X_aug1), simclr(X_aug2)
             z0, z1 = F.normalize(z0), F.normalize(z1)
             cos_sim = z0 @ z1.T
 
-        fig = plt.figure(figsize=(3*n + 6, 6))
-        gs = fig.add_gridspec(
-            2, n + 1,
-            width_ratios=[1]*n + [2],   # cos-sim column is wider
-            height_ratios=[1, 1]
-        )
-        
-        # plot images
+        fig = plt.figure(figsize=(3*n + 9, 6))
+        gs = fig.add_gridspec(2, n + 1, width_ratios=[1]*n + [2], height_ratios=[1, 1])
+
         for row, batch in enumerate([X_aug1, X_aug2]):
             for i in range(n):
                 ax = fig.add_subplot(gs[row, i])
                 img = inv_norm(batch[i]).detach().cpu()
-
-                # handle gray vs RGB
                 if img.ndim == 3 and img.shape[0] == 1:
                     ax.imshow(img[0], cmap="gray")
                 else:
                     ax.imshow(img.permute(1, 2, 0))
                 ax.axis("off")
 
-        # plot cosine similarity matrix
         ax = fig.add_subplot(gs[:, n])
         im = ax.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-        ax.set_title("Cosine Similarity Matrix")
+        ax.set_title("Cosine Similarity Matrix", fontsize=font_large)
+        ax.axis("off")
 
         fig.tight_layout()
 
@@ -111,11 +119,11 @@ def plot_cossim(args, simclr, X_aug1, X_aug2, filename, plot_figs=False):
             z0, z1 = F.normalize(z0), F.normalize(z1)
             cos_sim = z0 @ z1.T
 
-        # only cosine similarity matrix
         plt.figure(figsize=(12, 12))
         im = plt.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
         plt.colorbar(im, fraction=0.046, pad=0.04)
-        plt.title("Cosine Similarity Matrix of Test Set Embeddings")
+        plt.title("Cosine Similarity Matrix of Test Set Embeddings", fontsize=font_large)
+        plt.tick_params(axis='both', labelsize=font_medium)
         plt.tight_layout()
 
         if not os.path.exists(args.plot_dir):
@@ -179,6 +187,8 @@ def main(args):
     # SimCLR training (independent of label percentage)
     # simclr_model_dir = os.path.join("./experiments/models/simclr", args.dataset)
     # os.makedirs(simclr_model_dir, exist_ok=True)
+    # old_model_dir = args.model_dir
+    # args.model_dir = simclr_model_dir
 
     simclr_history = train_model(
         args=args,
@@ -192,6 +202,7 @@ def main(args):
     )
     plot_history(args, simclr_history, "simclr_history.svg")
 
+    # args.model_dir = old_model_dir
     X_aug1, X_aug2, _ = next(iter(test_simclr))
     simclr.to(device)
     X_aug1, X_aug2 = X_aug1.to(device), X_aug2.to(device)
