@@ -5,6 +5,12 @@ from torchvision import models
 from tqdm import tqdm
 import copy
 
+# Interface
+class TrainableModel(nn.Module):
+    def train_and_validate(*args, **kwargs):
+        raise NotImplementedError
+
+
 class BaseEncoder(nn.Module):
     def __init__(self):
         super().__init__()
@@ -24,7 +30,8 @@ class BaseEncoder(nn.Module):
     def forward(self, x):
         return self.model(x)
     
-class BaseClassifier(nn.Module):
+
+class BaseClassifier(TrainableModel):
     def __init__(self, encoder: BaseEncoder, hidden_dims=(512, 256), n_classes=100, freeze_encoder=True):
         super().__init__()
         self.encoder = encoder
@@ -160,9 +167,7 @@ class BaseClassifier(nn.Module):
                 print("Loaded best model (smallest valid_loss).")
 
         return history
-
-
-
+    
 
 class BasicBlockDecoder(nn.Module):
     def __init__(self, in_channels, out_channels, upsample=False):

@@ -4,9 +4,9 @@ import torch.nn as nn
 import torch.optim as optim
 from tqdm import tqdm
 
-from base_models import BaseEncoder, DecoderResNet18
+from base_models import BaseEncoder, DecoderResNet18, TrainableModel
 
-class AutoEncoder(nn.Module):
+class AutoEncoder(TrainableModel):
     def __init__(self):
         super(AutoEncoder, self).__init__()
 

@@ -3,9 +3,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from tqdm import tqdm
 
-from base_models import BaseEncoder
+from base_models import BaseEncoder, TrainableModel
 
-class SimCLR(nn.Module):
+class SimCLR(TrainableModel):
     def __init__(self, projection_dim: int = 128, projection_hidden = 512):
         super().__init__()
         self.encoder = BaseEncoder()

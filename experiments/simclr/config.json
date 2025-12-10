@@ -12,17 +12,20 @@
   "h_dim": 512,
   "z_dim": 128,
 
-  "simclr_epochs": 30,
+  "simclr_epochs": 50,
   "simclr_lr": 0.001,
 
-  "clf_epochs": 20,
+  "clf_epochs": 50,
   "clf_lr": 0.001,
 
-  "ft_epochs": 20,
+  "ft_epochs": 50,
   "ft_lr": 0.00001,
 
   "es_patience": 10,
   "es_min_delta": 0.0,
 
-  "clf_mode": "frozen"     
+  "clf_mode": "finetune",
+  "ignore_cache": false,
+  
+  "augmentation": "full"
 }

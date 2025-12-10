@@ -90,69 +90,116 @@ def append_accuracies_csv(exp_name: str, acc1: float, acc5: float, csv_path: str
 
 def plot_cossim(
     args,
-    simclr_model,
+    simclr,
     X_aug1: torch.Tensor,
     X_aug2: torch.Tensor,
     filename: str,
     plot_figs: bool = False, #² afficher les images avec la matrice de similarité
 ):
+    
     os.makedirs(args.plot_path, exist_ok=True)
     filepath = os.path.join(args.plot_path, filename)
 
-    inv_norm = CIFAR10_INV if args.dataset.upper() == "CIFAR10" else CIFAR100_INV
+    inv_norm = CIFAR10_INV if args.dataset == "CIFAR10" else CIFAR100_INV
+    
+    font_large = 24
+    font_medium = 20
 
     if plot_figs:
-        n = min(len(X_aug1), 4)
-        X1, X2 = X_aug1[:n], X_aug2[:n]
-
+        # 3 rows: X_aug1, X_aug2, cos_sim
+        n = min(len(X_aug1), 4)  # number of images to visualize per batch
+        X_aug1, X_aug2 = X_aug1[:n], X_aug2[:n]
         with torch.no_grad():
-            z0 = simclr_model(X1)
-            z1 = simclr_model(X2)
-            z0 = F.normalize(z0, dim=1)
-            z1 = F.normalize(z1, dim=1)
+            z0, z1 = simclr(X_aug1), simclr(X_aug2)
+            z0, z1 = F.normalize(z0), F.normalize(z1)
             cos_sim = z0 @ z1.T
 
-        fig = plt.figure(figsize=(3 * n + 6, 6))
+        fig = plt.figure(figsize=(3*n + 6, 6))
         gs = fig.add_gridspec(
-            2,
-            n + 1,
-            width_ratios=[1] * n + [2],
-            height_ratios=[1, 1],
+            2, n + 1,
+            width_ratios=[1]*n + [2],   # cos-sim column is wider
+            height_ratios=[1, 1]
         )
-        # Images
-        for row, batch in enumerate([X1, X2]):
+        
+        # plot images
+        for row, batch in enumerate([X_aug1, X_aug2]):
             for i in range(n):
                 ax = fig.add_subplot(gs[row, i])
                 img = inv_norm(batch[i]).detach().cpu()
+
+                # handle gray vs RGB
                 if img.ndim == 3 and img.shape[0] == 1:
                     ax.imshow(img[0], cmap="gray")
                 else:
                     ax.imshow(img.permute(1, 2, 0))
                 ax.axis("off")
 
-        # Matrice de similarité cosinus
+        # plot cosine similarity matrix
         ax = fig.add_subplot(gs[:, n])
-        im = ax.imshow(cos_sim.cpu(), cmap="viridis", vmin=-1, vmax=1)
+        im = ax.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-        ax.set_title("Cosine Similarity Matrix")
+        ax.set_title("Cosine Similarity Matrix", fontsize=font_large)
+        ax.axis("off")
+
         fig.tight_layout()
         fig.savefig(filepath)
         plt.close(fig)
 
     else:
         with torch.no_grad():
-            z0 = simclr_model(X_aug1)
-            z1 = simclr_model(X_aug2)
-            z0 = F.normalize(z0, dim=1)
-            z1 = F.normalize(z1, dim=1)
+            z0, z1 = simclr(X_aug1), simclr(X_aug2)
+            z0, z1 = F.normalize(z0), F.normalize(z1)
             cos_sim = z0 @ z1.T
 
-        plt.figure(figsize=(8, 8))
-        im = plt.imshow(cos_sim.cpu(), cmap="viridis", vmin=-1, vmax=1)
+        # only cosine similarity matrix
+        plt.figure(figsize=(12, 12))
+        im = plt.imshow(cos_sim.cpu(), cmap='viridis', vmin=-1, vmax=1)
         plt.colorbar(im, fraction=0.046, pad=0.04)
-        plt.title("Cosine Similarity Matrix of Test Set Embeddings")
+        plt.title("Cosine Similarity Matrix of Test Set Embeddings", fontsize=font_large)
+        plt.tick_params(axis='both', labelsize=font_medium)
         plt.tight_layout()
         plt.savefig(filepath)
         plt.close()
 
     print(f"[PLOT] Cosine similarity plot saved at {filepath}")
+
+
+def plot_reconstructions(autoencoder, test_loader, device, save_path, n_samples=8):
+    autoencoder.eval()
+    autoencoder.to(device)
+
+    # Get a batch of test images
+    images, _ = next(iter(test_loader))
+    images = images[:n_samples].to(device)
+
+    with torch.no_grad():
+        reconstructed = autoencoder(images)
+
+    # Move to CPU and denormalize if needed
+    images = images.cpu()
+    reconstructed = reconstructed.cpu()
+
+    # Plot
+    fig, axes = plt.subplots(2, n_samples, figsize=(n_samples * 2, 4))
+    
+    for i in range(n_samples):
+        # Original
+        img = images[i].permute(1, 2, 0).numpy()
+        img = (img - img.min()) / (img.max() - img.min())  # Normalize to [0,1]
+        axes[0, i].imshow(img)
+        axes[0, i].axis('off')
+        if i == 0:
+            axes[0, i].set_title('Original', fontsize=10)
+
+        # Reconstructed
+        rec = reconstructed[i].permute(1, 2, 0).numpy()
+        rec = (rec - rec.min()) / (rec.max() - rec.min())  # Normalize to [0,1]
+        axes[1, i].imshow(rec)
+        axes[1, i].axis('off')
+        if i == 0:
+            axes[1, i].set_title('Reconstructed', fontsize=10)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    print(f"[PLOT] Saved reconstruction samples to {save_path}")
+    plt.close()

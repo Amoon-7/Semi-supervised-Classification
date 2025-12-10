@@ -6,8 +6,16 @@ from typing import Dict, Tuple, Iterable, Optional, Callable
 import torch
 import pandas as pd
 from torchvision.datasets import CIFAR10, CIFAR100
-from data import DataloaderGetter
+
 from evaluation_utils import plot_history, evaluate_topk, append_accuracies_csv
+from base_models import TrainableModel
+from data import (
+    DataloaderGetter, 
+    SIMCLR_AUG, 
+    SIMCLR_AUG_CROP_COLOR,
+    SIMCLR_AUG_CROP,
+    SIMCLR_AUG_COLOR
+)
 
 def load_args_with_config(default_config_path: str) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
@@ -80,9 +88,16 @@ def build_dataloaders(
 
     # loaders pour SimCLR 
     if "simclr" in tasks and hasattr(getter, "get_simclr_loaders"):
-        train_s, valid_s, test_s = getter.get_simclr_loaders(batch_size=args.batch_size)
+        augmentation_lookup = {
+            "full": SIMCLR_AUG,
+            "crop_color": SIMCLR_AUG_CROP_COLOR,
+            "crop": SIMCLR_AUG_CROP,
+            "color": SIMCLR_AUG_COLOR
+        }
+        augmentation = augmentation_lookup[args.augmentation]
+        train_s, valid_s, test_s = getter.get_simclr_loaders(args.batch_size, augmentation)
         loaders["simclr"] = (train_s, valid_s, test_s)
-        print(f"[DATA-SIMCLR] Dataset = {args.dataset}, "
+        print(f"[DATA-SIMCLR] Dataset = {args.dataset}, Augmentation = {args.augmentation}, "
               f"train={len(train_s.dataset)}, valid={len(valid_s.dataset)}, test={len(test_s.dataset)}")
 
     # loaders pour Autoencoder 
@@ -96,7 +111,7 @@ def build_dataloaders(
 
 
 # Boucle d'entraînement générique
-def run_training_loop(model: torch.nn.Module, train_loader,valid_loader,
+def run_training_loop(model: TrainableModel, train_loader,valid_loader,
     test_loader,                         # peut être None pour l'encodeur non supervisé
     args: argparse.Namespace, exp_name: str,
     eval_fn: Optional[Callable] = evaluate_topk,   # None si pas d'évaluation

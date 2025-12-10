@@ -3,10 +3,10 @@
 import os
 import copy
 import torch
-from autoencoder.auto_encoder import AutoEncoder
+from experiments.autoencoder.model import AutoEncoder
 from base_models import BaseClassifier
 from experiments.base_pipeline import (load_args_with_config,build_dataloaders,run_training_loop)
-from autoencoder.autoencoder_utils import plot_reconstructions
+from evaluation_utils import plot_reconstructions
 
 def run_ae_pretraining(args, loaders, device):
     train_ae, valid_ae, test_ae = loaders["ae"]
@@ -17,8 +17,8 @@ def run_ae_pretraining(args, loaders, device):
     ae_args.lr = args.ae_lr
     exp_name_ae = "ae_pretrain"
 
-    _, _, history = run_training_loop(model=autoencoder,train_loader=train_ae,valid_loader=valid_ae,test_loader=None,args=ae_args,exp_name=exp_name_ae,eval_fn=None)
     autoencoder.to(device)
+    _, _, history = run_training_loop(model=autoencoder,train_loader=train_ae,valid_loader=valid_ae,test_loader=None,args=ae_args,exp_name=exp_name_ae,eval_fn=None)
 
     # Plots de reconstructions 
     if hasattr(args, "plot_path"):
@@ -74,9 +74,9 @@ def main(args):
 
 if __name__ == "__main__":
     # Exemple d’appel :
-    # python -m experiments.autoencoder.run_autoencoder  --params experiments/params_config/autoencoder.json
+    # python -m experiments.autoencoder.run  --params experiments/autoencoder/config.json
     args = load_args_with_config(
-        "experiments/params_config/autoencoder.json"
+        "experiments/autoencoder/config.json"
     )
     main(args)
 

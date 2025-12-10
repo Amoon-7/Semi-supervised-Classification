@@ -1,5 +1,5 @@
 {
-  "batch_size": 256,
+  "batch_size": 512,
   "dataset": "CIFAR100",
   "valid_size": 0.2,
   "data_dir": "data",

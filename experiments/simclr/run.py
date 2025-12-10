@@ -2,7 +2,7 @@
 
 import copy
 import torch
-from simclr.simclr_model import SimCLR
+from experiments.simclr.model import SimCLR
 from base_models import BaseClassifier
 from experiments.base_pipeline import (load_args_with_config,build_dataloaders,run_training_loop)
 from evaluation_utils import plot_cossim
@@ -24,15 +24,19 @@ def run_simclr_plots(args, simclr, test_simclr, device):
     X_aug1, X_aug2, _ = next(iter(test_simclr))
     X_aug1, X_aug2 = X_aug1.to(device), X_aug2.to(device)
 
-    plot_cossim(args,simclr_model=simclr,X_aug1=X_aug1,X_aug2=X_aug2,filename="cos_sim_images.svg",plot_figs=True)
-
+    plot_cossim(args,simclr=simclr,X_aug1=X_aug1,X_aug2=X_aug2,filename="cos_sim_fullbatch.svg")
+    plot_cossim(args,simclr=simclr,X_aug1=X_aug1,X_aug2=X_aug2,filename="cos_sim_images.svg",plot_figs=True)
 
 
 def run_classifier(args, simclr, loaders, n_classes):
     train_clf, valid_clf, test_clf = loaders["clf"]
     pct_str = int(round(args.label_percentage * 100))
-    classifier = BaseClassifier(encoder=simclr.encoder,hidden_dims=tuple(args.clf_dims),n_classes=n_classes,freeze_encoder=True)
-    print("[SIMCLR] Classifier with (encoder frozen) created")
+    if args.clf_mode == "aug_eval":
+        classifier = BaseClassifier(encoder=simclr.encoder.cpu(),hidden_dims=[],n_classes=n_classes,freeze_encoder=True)
+        print("[SIMCLR] Linear evaluation model setup for augmentation evaluation")
+    else:
+        classifier = BaseClassifier(encoder=simclr.encoder.cpu(),hidden_dims=tuple(args.clf_dims),n_classes=n_classes,freeze_encoder=True)
+        print("[SIMCLR] Classifier with (encoder frozen) created")
     clf_args = copy.deepcopy(args)
     clf_args.epochs = args.clf_epochs
     clf_args.lr = args.clf_lr
@@ -76,20 +80,19 @@ def main(args):
         return
 
     classifier = None
-
-
-    if clf_mode in ("frozen", "finetune"):
+    if clf_mode in ("frozen", "finetune", "aug_eval"):
         classifier = run_classifier(args, simclr, loaders, n_classes)
-        if clf_mode == "frozen":
+        if clf_mode == "frozen" or clf_mode == "aug_eval":
             return
 
         run_finetune(args, classifier, loaders, n_classes)
 
 if __name__ == "__main__":
-    # python -m experiments.simclr.run_simclr --params experiments/simclr/params_config/simclr.json
-    args = load_args_with_config("experiments/simclr/params_config/simclr.json")
+    # python -m experiments.simclr.run --params experiments/simclr/config.json
+    args = load_args_with_config("experiments/simclr/config.json")
     main(args)
 
-#"clf_mode": "none" #prétrain + plots (pas de classifier) 
+# "clf_mode": "none" #prétrain + plots (pas de classifier) 
 # "clf_mode": "frozen" #Prétrain + classifier with encoder frozen 
 # "clf_mode": "finetune" # finetune the whole model
+# "clf_mode": "aug_eval" # évaluation linéaire de l'augmentation
