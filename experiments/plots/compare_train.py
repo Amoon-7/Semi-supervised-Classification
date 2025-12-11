@@ -55,7 +55,7 @@ def plot_compare_for_pct(base_dir: str,dataset: str,pct: int,metric: str,save_di
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base_dir",type=str,default="results/models/histories")
-    parser.add_argument("--dataset",type=str,default="CIFAR100",choices=["CIFAR10", "CIFAR100"],help="Dataset name")
+    parser.add_argument("--dataset",type=str,default="CIFAR100",choices=["CIFAR10", "CIFAR100"])
     parser.add_argument("--pcts",type=int,nargs="+",default=[1,10,25, 50, 75, 100],)
     parser.add_argument("--metric",type=str,default="valid_acc",help="Metric column ")
     parser.add_argument("--save_dir",type=str,default="results/plots/train")
