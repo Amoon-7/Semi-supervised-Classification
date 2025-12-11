@@ -3,8 +3,8 @@
   "dataset": "CIFAR100",
   "valid_size": 0.2,
   "data_dir": "data",
-  "model_dir": "models/simclr",
-  "plot_path": "plots/simclr",
+  "model_dir": "results/models/simclr",
+  "plot_path": "results/plots/simclr",
 
   "label_percentage": 1.0,
   "clf_dims": [512, 256],

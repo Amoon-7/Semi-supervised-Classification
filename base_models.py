@@ -15,14 +15,11 @@ class BaseEncoder(nn.Module):
     def __init__(self):
         super().__init__()
         self.model = models.resnet18(weights=None)
-
-        # Pour CIFAR (32x32)  (a modifier pour d'autre dataset !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!) :  
+        #adjust for CIFAR
         self.model.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
-        self.model.maxpool = nn.Identity() ## pour images (32,32) pas besoin  du pool
-
-        # Enlever la classification layer
+        self.model.maxpool = nn.Identity() 
         self.latent_dim = self.model.fc.in_features
-        self.model.fc = nn.Identity() #--> retourne vecteur 512
+        self.model.fc = nn.Identity() #output dim = 512
 
     def get_latent_dim(self):
         return self.latent_dim
@@ -43,7 +40,7 @@ class BaseClassifier(TrainableModel):
             linear_layers.append(nn.ReLU())
             linear_layers.append(nn.Linear(dims[i], dims[i+1]))
 
-        self.classification_head = nn.Sequential(*linear_layers)  # outputs logits
+        self.classification_head = nn.Sequential(*linear_layers) 
 
         if freeze_encoder:
             self.freeze_encoder()
@@ -131,7 +128,6 @@ class BaseClassifier(TrainableModel):
             valid_score /= len(valid_loader.dataset)
             valid_top5 /= len(valid_loader.dataset)
 
-            # ---------- Logging ----------
             history['train_loss'].append(train_loss)
             history['train_score'].append(train_score)
             history['train_top5'].append(train_top5)
