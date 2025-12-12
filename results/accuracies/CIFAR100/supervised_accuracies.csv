@@ -1,0 +1,9 @@
+name,top1_acc,top5_acc
+cnn_supervised_1%,0.01,0.05
+cnn_supervised_10%,0.159,0.421
+cnn_supervised_25%,0.3076,0.6396
+cnn_supervised_50%,0.4704,0.7904
+cnn_supervised_75%,0.5422666666666667,0.8368
+cnn_supervised_100%,0.5954,0.8562
+
+

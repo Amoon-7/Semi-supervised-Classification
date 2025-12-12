@@ -1,0 +1,15 @@
+name,top1_acc,top5_acc
+ae_clf_frozen_1%,0.38,0.83
+ae_clf_finetuned_1%,0.41,0.85
+ae_clf_frozen_10%,0.494,0.936
+ae_clf_finetuned_10%,0.573,0.959
+ae_clf_frozen_25%,0.518,0.937
+ae_clf_finetuned_25%,0.5984,0.964
+ae_clf_frozen_50%,0.5642,0.9504
+ae_clf_finetuned_50%,0.6906,0.9726
+ae_clf_frozen_75%,0.5702666666666667,0.9526666666666667
+ae_clf_finetuned_75%,0.7684,0.9821333333333333
+ae_clf_frozen_100%,0.5821,0.9531
+ae_clf_finetuned_100%,0.7617,0.9844
+
+

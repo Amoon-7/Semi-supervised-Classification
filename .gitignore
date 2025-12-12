@@ -1,7 +1,6 @@
 __pycache__/
 data/
-models/
+results/models/
 config/
-models/
-plots/
 *.log
+draft/
