@@ -7,8 +7,8 @@ import torch
 import pandas as pd
 from torchvision.datasets import CIFAR10, CIFAR100
 
-from evaluation_utils import plot_history, evaluate_topk, append_accuracies_csv
-from base_models import TrainableModel
+from evaluation_utils import  evaluate_topk, append_accuracies_csv
+from models.classifier import TrainableModel
 from data import (DataloaderGetter, SIMCLR_AUG, SIMCLR_AUG_CROP_COLOR,SIMCLR_AUG_CROP,SIMCLR_AUG_COLOR)
 
 def load_args_with_config(default_config_path: str) -> argparse.Namespace:

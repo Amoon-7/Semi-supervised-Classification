@@ -3,7 +3,7 @@
 import copy
 import torch
 from experiments.simclr.model import SimCLR
-from base_models import BaseClassifier
+from models.classifier import BaseClassifier
 from experiments.base_pipeline import (load_args_with_config,build_dataloaders,run_training_loop)
 from evaluation_utils import plot_cossim
 

@@ -2,8 +2,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from tqdm import tqdm
-
-from base_models import BaseEncoder, TrainableModel
+from models.encoder import BaseEncoder
+from models.classifier import TrainableModel  
 
 class SimCLR(TrainableModel):
     def __init__(self, projection_dim: int = 128, projection_hidden = 512):
@@ -17,19 +17,14 @@ class SimCLR(TrainableModel):
         )
 
     def encode(self, x: torch.Tensor):
-        """ retourne h=f(x)"""
         return self.encoder(x)
 
     def forward(self, x: torch.Tensor):
-        """
-       retourne z
-        """
         h = self.encoder(x)
         z = self.projection_head(h)
         return z
 
     def NXEntloss(self, zi, zj, temperature=0.5):
-        """ NT-Xent Loss for SimCLR """
         zi = F.normalize(zi, dim=1)
         zj = F.normalize(zj, dim=1)
         N = zi.shape[0]
@@ -43,22 +38,14 @@ class SimCLR(TrainableModel):
         denom = exp_sim.sum(dim=1)                      # (2N,)
         positive_indexes = diag.roll(shifts=N, dims=0).bool()
         positive = exp_sim[positive_indexes]            # (2N,)
-
-        # positive_sim = torch.sum(zi * zj, dim=1)      # Ou F.cosine_similarity(zi, zj, dim=1)
-        # positive = torch.exp(positive_sim / temperature)
-        # positive = torch.cat([positive, positive], dim=0) # Dupliquer pour correspondre à la taille 2N
-
         loss = -torch.log(positive / denom).mean()
-
         return loss
     
     def cossine_similarity(self, z1, z2):
-        """ Métrique de similarité entre deux batchs de projections """
         cos_sim = F.cosine_similarity(z1, z2)
         return cos_sim.mean()
 
-    def train_and_validate(self,train_loader,valid_loader,epochs= 20,lr = 1e-3,
-        patience: int = 10,min_delta= 0.0,device=None,verbose: bool = False  ):
+    def train_and_validate(self,train_loader,valid_loader,epochs= 20,lr = 1e-3,patience: int = 10,min_delta= 0.0,device=None,verbose: bool = False  ):
         self.to(device)
         optimizer = torch.optim.Adam(self.parameters(), lr=lr)
 
@@ -76,17 +63,13 @@ class SimCLR(TrainableModel):
             for X1_batch, X2_batch, _ in tqdm(train_loader, desc=f"Epoch {epoch+1}", leave=False):
                 X1_batch = X1_batch.to(device)
                 X2_batch = X2_batch.to(device)
-
                 optimizer.zero_grad()
                 preds_X1 = self(X1_batch)
                 preds_X2 = self(X2_batch)
-
                 loss = self.NXEntloss(preds_X1, preds_X2)
                 score = self.cossine_similarity(preds_X1, preds_X2)
-
                 loss.backward()
                 optimizer.step()
-
                 train_loss += loss.item() * X1_batch.size(0)
                 train_score += score.item() * X1_batch.size(0)
 
@@ -101,37 +84,30 @@ class SimCLR(TrainableModel):
                 for X1_batch, X2_batch, _ in valid_loader:
                     X1_batch = X1_batch.to(device)
                     X2_batch = X2_batch.to(device)
-
                     preds_X1 = self(X1_batch)
                     preds_X2 = self(X2_batch)
-
                     loss = self.NXEntloss(preds_X1, preds_X2)
                     score = self.cossine_similarity(preds_X1, preds_X2)
-
                     valid_loss += loss.item() * X1_batch.size(0)
                     valid_score += score.item() * X1_batch.size(0)
 
             valid_loss /= len(valid_loader.dataset)
             valid_score /= len(valid_loader.dataset)
 
-            # Logging
             history['train_loss'].append(train_loss)
             history['train_score'].append(train_score)
             history['valid_loss'].append(valid_loss)
             history['valid_score'].append(valid_score)
 
             if verbose:
-                print(f"Epoch {epoch+1:03}/{epochs} | "
-                    f"Train Loss: {train_loss:.4f} | Train Score (cos_sim): {train_score:.4f} | "
-                    f"Valid Loss: {valid_loss:.4f} | Valid Score (cos_sim): {valid_score:.4f} |"
-                    f"Patience: {patience_counter}/{patience}")
+                print(f"Epoch {epoch+1}/{epochs} | Train Loss: {train_loss:.4f} | Train Score (cos_sim): {train_score:.4f} | Valid Loss: {valid_loss:.4f} | Valid Score (cos_sim): {valid_score:.4f} | Patience: {patience_counter}/{patience}")
             # Early stopping
             if valid_loss + min_delta < best_valid_loss:
                 best_valid_loss = valid_loss
                 best_state_dict = {k: v.clone() for k, v in self.state_dict().items()}
                 patience_counter = 0
                 if verbose:
-                    print(f"New best valid_loss = {best_valid_loss:.4f}, saving best weights")
+                    print(f"New best valid_loss = {best_valid_loss:.4f}")
             else:
                 patience_counter += 1
                 if verbose:
@@ -144,6 +120,6 @@ class SimCLR(TrainableModel):
         if best_state_dict is not None:
             self.load_state_dict(best_state_dict)
             if verbose:
-                print("Loaded best model (smallest valid_loss).")
+                print("Loaded best model")
 
         return history

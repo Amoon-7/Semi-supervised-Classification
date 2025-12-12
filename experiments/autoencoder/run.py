@@ -4,7 +4,7 @@ import os
 import copy
 import torch
 from experiments.autoencoder.model import AutoEncoder
-from base_models import BaseClassifier
+from models.classifier import BaseClassifier
 from experiments.base_pipeline import (load_args_with_config,build_dataloaders,run_training_loop)
 from evaluation_utils import plot_reconstructions
 
@@ -20,7 +20,6 @@ def run_ae_pretraining(args, loaders, device):
     autoencoder.to(device)
     _, _, history = run_training_loop(model=autoencoder,train_loader=train_ae,valid_loader=valid_ae,test_loader=None,args=ae_args,exp_name=exp_name_ae,eval_fn=None)
 
-    # Plots de reconstructions 
     if hasattr(args, "plot_path"):
         os.makedirs(args.plot_path, exist_ok=True)
         recon_path = os.path.join(args.plot_path, "ae_reconstructions.png")
@@ -57,7 +56,6 @@ def run_finetune(args, classifier, loaders, n_classes):
 def main(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[AE] Using device {device}")
-    # "none" | "frozen" | "finetune"
     clf_mode = getattr(args, "clf_mode", "finetune")
     tasks = ["ae"]
     if clf_mode != "none":
@@ -73,13 +71,6 @@ def main(args):
     run_finetune(args, classifier, loaders, n_classes)
 
 if __name__ == "__main__":
-    # Exemple d’appel :
-    # python -m experiments.autoencoder.run  --params experiments/autoencoder/config.json
-    args = load_args_with_config(
-        "experiments/autoencoder/config.json"
-    )
+    args = load_args_with_config("experiments/autoencoder/config.json")
     main(args)
-
-    # "clf_mode": "none"     # prétrain + plots reconstructions (pas de clf)
-    # "clf_mode": "frozen"   # classifier avec  encoder gelé 
-    # "clf_mode": "finetune" #  finetune whole model
+    # "none" | "frozen" | "finetune"

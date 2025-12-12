@@ -3,8 +3,9 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from tqdm import tqdm
-
-from base_models import BaseEncoder, DecoderResNet18, TrainableModel
+from models.encoder import BaseEncoder
+from models.decoder import DecoderResNet18
+from models.classifier import TrainableModel
 
 class AutoEncoder(TrainableModel):
     def __init__(self):
@@ -23,7 +24,6 @@ class AutoEncoder(TrainableModel):
         optimizer = optim.Adam(self.parameters(), lr=lr)
         criterion = nn.MSELoss()
         history = {"train_loss":[],"valid_loss":[]}
-
         for epoch in range(epochs):
             print(f"Epoch {epoch+1}/{epochs}")
             self.train()
@@ -37,7 +37,6 @@ class AutoEncoder(TrainableModel):
                 optimizer.step()
                 train_loss += loss.item() * img1.size(0)
             train_loss /= len(train_loader.dataset)
-
             self.eval()
             valid_loss = 0.0
             with torch.no_grad():
@@ -46,9 +45,7 @@ class AutoEncoder(TrainableModel):
                     outputs = self(images)
                     loss = criterion(outputs, images)
                     valid_loss += loss.item() * images.size(0)
-
             valid_loss /= len(valid_loader.dataset)
-
             history["train_loss"].append(train_loss)
             history["valid_loss"].append(valid_loss)
 

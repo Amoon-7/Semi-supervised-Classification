@@ -3,7 +3,7 @@ import copy
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import tqdm
+from tqdm import tqdm
 from .encoder import BaseEncoder
 class TrainableModel(nn.Module):
     def train_and_validate(self, *args, **kwargs):

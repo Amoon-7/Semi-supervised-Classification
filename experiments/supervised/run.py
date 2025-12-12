@@ -1,7 +1,8 @@
 # supervised/run_cnn_supervised.py
 
 import argparse
-from base_models import BaseEncoder, BaseClassifier
+from models.encoder import BaseEncoder
+from models.classifier import  BaseClassifier
 from experiments.base_pipeline import load_args_with_config, build_dataloaders, run_training_loop
 
 def main(args: argparse.Namespace):
